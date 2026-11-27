@@ -1,0 +1,128 @@
+"""The .sdmod package: a zip with mod.json, optional romfs/ (raw replacement files) and patches/*.json (bxml patches)."""
+import json
+import re
+import zipfile
+from pathlib import Path
+
+from . import patch as patchmod
+
+TITLE_ID = "00040000000D7E00"
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9\-]{1,47}$")
+VER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+SCHEMA = 1
+
+
+class ModError(Exception):
+    pass
+
+
+def _safe_rel(rel):
+    p = Path(rel)
+    if p.is_absolute() or ".." in p.parts or rel.startswith(("/", "\\")):
+        raise ModError(f"unsafe path in mod: {rel}")
+    return p.as_posix()
+
+
+class Mod:
+    """A mod opened from a folder or from an .sdmod file."""
+
+    def __init__(self, source):
+        self.source = Path(source)
+        self._zip = None
+        if self.source.is_file():
+            self._zip = zipfile.ZipFile(self.source)
+            names = self._zip.namelist()
+            self._read = lambda n: self._zip.read(n)
+        elif self.source.is_dir():
+            names = [p.relative_to(self.source).as_posix() for p in self.source.rglob("*") if p.is_file()]
+            self._read = lambda n: (self.source / n).read_bytes()
+        else:
+            raise ModError(f"no such mod: {source}")
+        self.names = sorted(_safe_rel(n) for n in names)
+        if "mod.json" not in self.names:
+            raise ModError("mod.json missing")
+        self.manifest = json.loads(self._read("mod.json").decode("utf-8"))
+
+    def read(self, name):
+        return self._read(name)
+
+    def close(self):
+        if self._zip:
+            self._zip.close()
+            self._zip = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    @property
+    def id(self):
+        return self.manifest["id"]
+
+    def romfs_files(self):
+        return [n for n in self.names if n.startswith("romfs/")]
+
+    def patch_files(self):
+        return [n for n in self.names if n.startswith("patches/") and n.endswith(".json")]
+
+    def validate(self, game_romfs=None):
+        """Raise ModError on a problem; returns a list of warnings. With game_romfs the patches are dry-run."""
+        m, warnings = self.manifest, []
+        if m.get("schema") != SCHEMA:
+            raise ModError(f"schema must be {SCHEMA}")
+        for key in ("id", "name", "version", "author", "description"):
+            if not isinstance(m.get(key), str) or not m[key].strip():
+                raise ModError(f"mod.json: '{key}' is required")
+        if not ID_RE.match(m["id"]):
+            raise ModError("mod.json: id must be lowercase letters, digits and '-' (2-48 chars)")
+        if not VER_RE.match(m["version"]):
+            raise ModError("mod.json: version must look like 1.2.3")
+        tids = m.get("game", {}).get("title_ids", [TITLE_ID])
+        if TITLE_ID not in tids:
+            raise ModError(f"mod.json: game.title_ids must include {TITLE_ID}")
+        if not self.romfs_files() and not self.patch_files():
+            raise ModError("a mod needs romfs/ files or patches/*.json")
+        for n in self.patch_files():
+            try:
+                p = json.loads(self.read(n).decode("utf-8"))
+            except ValueError as e:
+                raise ModError(f"{n}: invalid JSON ({e})")
+            if not isinstance(p.get("file"), str) or not isinstance(p.get("ops"), list) or not p["ops"]:
+                raise ModError(f"{n}: needs 'file' and a non-empty 'ops' list")
+            if game_romfs:
+                import tempfile
+                with tempfile.TemporaryDirectory() as td:
+                    try:
+                        patchmod.apply_patch_file(p, game_romfs, td)
+                    except patchmod.PatchError as e:
+                        raise ModError(f"{n}: {e}")
+        for n in self.romfs_files():
+            if len(n) > 200:
+                warnings.append(f"long path: {n}")
+        return warnings
+
+    def build(self, romfs_dirs, out_root):
+        """Write this mod's effect into out_root (a luma romfs overlay folder). Returns the list of files written."""
+        out_root = Path(out_root)
+        written = []
+        for n in self.romfs_files():
+            rel = n[len("romfs/"):]
+            dst = out_root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(self.read(n))
+            written.append(rel)
+        for n in self.patch_files():
+            written += patchmod.apply_patch_file(json.loads(self.read(n).decode("utf-8")), romfs_dirs, out_root)
+        return sorted(set(written))
+
+
+def pack(folder, out_file):
+    folder = Path(folder)
+    Mod(folder).validate()
+    with zipfile.ZipFile(out_file, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(folder.rglob("*")):
+            if p.is_file():
+                z.write(p, p.relative_to(folder).as_posix())
+    return Path(out_file)

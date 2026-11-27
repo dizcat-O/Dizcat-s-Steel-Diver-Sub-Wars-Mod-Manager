@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "turbo-garfish",
+  "name": "Turbo Garfish (stats example)",
+  "version": "1.0.0",
+  "author": "Dizcat",
+  "description": "Maxes the stats of the Garfish: turn rate, both speeds and dive rate at 10, 15 torpedoes. A stats patch on pscope_ply01_stats.",
+  "game": { "title_ids": ["00040000000D7E00"] },
+  "tags": ["example", "stats"]
+}

@@ -1,0 +1,7 @@
+{
+  "file": "bxml/pscope_ply01_stats.bxml",
+  "ops": [
+    { "match": { "tag": "actor" },
+      "set": { "torpedoMax": "15", "maxTurn": "10", "aboveAccel": "10", "belowAccel": "10", "diveRate": "10" } }
+  ]
+}
