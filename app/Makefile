@@ -27,7 +27,7 @@ BANNER_IMAGE	:=	assets/banner.png
 BANNER_AUDIO	:=	assets/audio.wav
 RSF				:=	app.rsf
 VERSION_MAJOR	:=	1
-VERSION_MINOR	:=	0
+VERSION_MINOR	:=	1
 VERSION_MICRO	:=	0
 UNIQUE_ID		:=	0xF5D53
 PRODUCT_CODE	:=	CTR-HB-SDMM
@@ -41,7 +41,7 @@ CFLAGS	:=	-g -Wall -Wextra -Wno-unused-parameter -O2 -mword-relocations \
 			-fomit-frame-pointer -ffunction-sections -std=gnu11 \
 			$(ARCH)
 
-CFLAGS	+=	$(INCLUDE) -D__3DS__ -DSDMM_HAVE_ZIP
+CFLAGS	+=	$(INCLUDE) -D__3DS__ -DSDMM_HAVE_ZIP -DAPP_VERSION=\"$(VERSION_MAJOR).$(VERSION_MINOR).$(VERSION_MICRO)\"
 
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)

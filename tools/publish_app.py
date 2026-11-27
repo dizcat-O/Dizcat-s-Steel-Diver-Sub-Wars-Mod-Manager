@@ -1,0 +1,24 @@
+"""Publish the built CIA for the in-app updater: copies it to store/app/ and writes store/app.json.
+
+  python tools/publish_app.py "Short release notes"
+
+The version is read from app/Makefile (VERSION_MAJOR/MINOR/MICRO); bump it before every release, the console refuses to
+install a CIA that is not newer than the installed one.
+"""
+import hashlib, json, re, shutil, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/"
+
+mk = (ROOT / "app" / "Makefile").read_text()
+ver = ".".join(re.search(rf"VERSION_{p}\s*:=\s*(\d+)", mk).group(1) for p in ("MAJOR", "MINOR", "MICRO"))
+cia = ROOT / "app" / "SDSW-Mod-Manager.cia"
+dst = ROOT / "store" / "app" / "SDSW-Mod-Manager.cia"
+dst.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(cia, dst)
+data = dst.read_bytes()
+manifest = {"schema": 1, "version": ver, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+            "url": RAW + "store/app/SDSW-Mod-Manager.cia", "notes": sys.argv[1] if len(sys.argv) > 1 else ""}
+(ROOT / "store" / "app.json").write_text(json.dumps(manifest, indent=2) + "\n", newline="\n")
+print("published", ver, len(data), "bytes")

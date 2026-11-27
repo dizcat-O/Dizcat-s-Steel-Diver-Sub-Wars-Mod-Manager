@@ -11,6 +11,8 @@
 #include "../core/manager.h"
 #include "../core/mjson.h"
 #include "../core/store.h"
+#include "../core/updater.h"
+#include "../device/cia.h"
 #include "../device/net.h"
 
 #define BASE      "sdmc:/3ds/SDSWModManager"
@@ -24,14 +26,15 @@
 
 enum { TAB_MODS = 0, TAB_STORE, TAB_TOOLS, NTABS };
 static const char *const TAB_NAMES[NTABS] = { "Mods", "Store", "Tools" };
-enum { T_APPLY = 0, T_ALLOFF, T_REFRESH, T_RESET, T_ABOUT, NTOOLS };
-static const char *const TOOL_NAMES[NTOOLS] = { "Apply mods now", "Turn all mods off", "Refresh the store", "Reset the overlay folder", "Game files and about" };
+enum { T_APPLY = 0, T_ALLOFF, T_REFRESH, T_UPDATE, T_RESET, T_ABOUT, NTOOLS };
+static const char *const TOOL_NAMES[NTOOLS] = { "Apply mods now", "Turn all mods off", "Refresh the store", "Check for app updates", "Reset the overlay folder", "Game files and about" };
 static const char *const TOOL_HINTS[NTOOLS] = {
     "Rebuild the Luma romfs overlay from the enabled mods. Needed after every change (START does the same).",
     "Disable every mod and remove their files from the overlay: the game is back to normal.",
     "Download the community store list again.",
+    "Look for a newer version of this app and install it. The app also checks by itself when it starts.",
     "Delete EVERYTHING in luma/titles/" TITLE_ID "/romfs, also files that were not put there by this app.",
-    "Dizcat's SDSW Mod Manager v1.1, GPL-3.0. Mods are applied with Luma3DS LayeredFS to the romfs of Steel Diver: Sub Wars.",
+    "Dizcat's SDSW Mod Manager v" APP_VERSION ", GPL-3.0. Mods are applied with Luma3DS LayeredFS to the romfs of Steel Diver: Sub Wars.",
 };
 
 /* ------------------------------------------------------------------ state */
@@ -65,10 +68,11 @@ static struct {
 static struct { char text[120]; u32 color; float t, in; } toast;
 static struct { int down, drag, sx, sy, ly; } tc;
 
-enum { A_NONE = 0, A_REMOVE_MOD, A_RESET_OVERLAY, A_QUIT };
+enum { A_NONE = 0, A_REMOVE_MOD, A_RESET_OVERLAY, A_QUIT, A_UPDATE };
+static AppUpdate g_upd;
 
 /* blocking work (network, applying) must not run inside a frame: input only records what to do afterwards */
-enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED };
+enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED, PA_UPDCHECK, PA_UPDCHECK_QUIET };
 static int pa, pa_act, pa_arg;
 static void pend(int k, int a, int b) { pa = k; pa_act = a; pa_arg = b; }
 
@@ -277,6 +281,41 @@ static void install_store(int i) {
     say(COL_GOOD, "Installed %s. Press START to apply.", e->name);
 }
 
+/* ---- app self update ---- */
+static void check_update(int quiet) {
+    if (!quiet) open_progress("Looking for updates");
+    uint8_t *buf; size_t len;
+    char err[200] = "";
+    if (net_get(APP_MANIFEST_URL, &buf, &len, 64 * 1024, NULL, NULL, err, sizeof err) != 0) {
+        if (!quiet) { close_progress(); open_message("Update check failed", err); }
+        return;
+    }
+    int rc = updater_parse((const char *)buf, len, &g_upd, err, sizeof err);
+    free(buf);
+    if (!quiet) close_progress();
+    if (rc != 0) { if (!quiet) open_message("Update check failed", err); return; }
+    if (version_cmp(g_upd.version, APP_VERSION) <= 0) { if (!quiet) say(COL_GOOD, "Up to date (v%s)", APP_VERSION); return; }
+    char msg[400];
+    snprintf(msg, sizeof msg, "Version %s is out (you have %s). %s Install it now?", g_upd.version, APP_VERSION, g_upd.notes);
+    open_confirm("Update available", msg, A_UPDATE, 0);
+}
+
+static void do_update(void) {
+    open_progress("Downloading the update");
+    uint8_t *buf; size_t len;
+    char err[200] = "";
+    if (net_get(g_upd.url, &buf, &len, 8 * 1024 * 1024, net_cb, NULL, err, sizeof err) != 0) { close_progress(); open_message("Download failed", err); return; }
+    if (updater_check_cia(&g_upd, buf, len, err, sizeof err) != 0) { free(buf); close_progress(); open_message("Update rejected", err); return; }
+    snprintf(M.title, sizeof M.title, "Installing the update");
+    M.detail[0] = 0; M.frac = 1.0f;
+    render();
+    int rc = cia_install(buf, len, err, sizeof err);
+    free(buf);
+    close_progress();
+    if (rc != 0) { open_message("Install failed", err); return; }
+    open_message("Updated!", "The new version is installed. Quit and open the app again from the HOME menu.");
+}
+
 static void remove_mod(int i) {
     if (i < 0 || i >= g_mods.n) return;
     const char *p = g_mods.items[i].path;
@@ -300,6 +339,7 @@ static void run_tool(int t) {
             do_apply();
             break;
         case T_REFRESH: fetch_store(); break;
+        case T_UPDATE: pend(PA_UPDCHECK, 0, 0); break;
         case T_RESET: open_confirm("Reset the overlay", "This deletes every file in the game's Luma romfs folder, including files not made by this app. Continue?", A_RESET_OVERLAY, 0); break;
         case T_ABOUT: {
             char t2[400];
@@ -321,6 +361,7 @@ static void confirmed(int act, int arg) {
             say(COL_GOOD, "Overlay folder emptied");
             break;
         case A_QUIT: g_quit = 1; break;
+        case A_UPDATE: do_update(); break;
     }
 }
 
@@ -351,6 +392,8 @@ static void run_pending(void) {
     else if (k == PA_APPLY) do_apply();
     else if (k == PA_FETCH) fetch_store();
     else if (k == PA_CONFIRMED) confirmed(a, b);
+    else if (k == PA_UPDCHECK) check_update(0);
+    else if (k == PA_UPDCHECK_QUIET) check_update(1);
 }
 
 static void request_quit(void) {
@@ -890,6 +933,7 @@ int app_run(void) {
     fsu_mkdirs(MODS_DIR);
     reload_mods();
     if (!g_game) open_message("Game files not found", game_status());
+    pend(PA_UPDCHECK_QUIET, 0, 0);
 
     while (aptMainLoop() && !g_quit) {
         hidScanInput();
