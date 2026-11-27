@@ -236,7 +236,7 @@ void gx_bg_update(float dt) {
 void gx_bg_draw(int w, int h, float parallax) {
     double t = s_time;
     if (w >= 400) {      /* top screen: the game's world map, slowly drifting */
-        float ox = -10.0f + 10.0f * sinf((float)t * 0.12f);
+        float ox = -10.0f;                     /* the map stays still: only light and bubbles move */
         gx_img(SH_BG, BG_MAP, ox, 0, 420, 240, 1.0f, false);
         gx_grad_v(0, 0, (float)w, (float)h, RGBA(20, 3, 30, 150), RGBA(13, 2, 18, 225));
     } else {             /* bottom screen: riveted steel plate */
@@ -245,7 +245,7 @@ void gx_bg_draw(int w, int h, float parallax) {
     }
     /* slow light shafts */
     for (int i = 0; i < 3; i++) {
-        float cx = (float)(w * (0.2 + 0.3 * i)) + (float)sin(t * 0.25 + i * 2.1) * 26.0f - parallax * 0.2f;
+        float cx = (float)(w * (0.2 + 0.3 * i)) + (float)sin(t * 0.25 + i * 2.1) * 8.0f - parallax * 0.2f;
         float wd = 36.0f + 10.0f * (float)sin(t * 0.4 + i);
         u32 c0 = RGBA(164, 120, 240, 20), c1 = RGBA(164, 120, 240, 0);
         C2D_DrawTriangle(cx - wd * 0.2f, 0, c0, cx + wd * 0.2f, 0, c0, cx + wd * 1.4f, (float)h, c1, 0);

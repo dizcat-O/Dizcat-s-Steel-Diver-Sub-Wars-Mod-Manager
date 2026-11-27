@@ -47,6 +47,9 @@ static int g_sel[NTABS];
 static float g_scroll[NTABS], g_scroll_t[NTABS], g_selpos[NTABS], g_tabx;
 static float g_vel;
 static int g_quit;
+static int g_tab_prev = -1, g_tab_dir = 1, g_detail_key = -1;
+static float g_tab_t = 1.0f, g_enter_t[NTABS];
+static float g_knob[256], g_press, g_detail_t, g_celebrate;
 
 enum { M_NONE = 0, M_CONFIRM, M_PROGRESS, M_MESSAGE };
 static struct {
@@ -187,7 +190,7 @@ static void do_apply(void) {
     fsu_mkdirs(OVERLAY);
     int rc = mgr_apply(&g_mods, g_game, OVERLAY, STATE, apply_progress, NULL, err, sizeof err, &written);
     close_progress();
-    if (rc == 0) { g_dirty = 0; say(COL_GOOD, "Applied: %d file(s) in the overlay. Start the game.", written); }
+    if (rc == 0) { g_dirty = 0; g_celebrate = 1.6f; say(COL_GOOD, "Applied: %d file(s) in the overlay. Start the game.", written); }
     else {
         if (!g_game) { size_t l = strlen(err); snprintf(err + l, sizeof err - l, "  %s", game_status()); }
         open_message("Could not apply the mods", err);
@@ -347,7 +350,13 @@ static void keep_visible(void) {
 }
 
 static void switch_tab(int t) {
-    g_tab = (t + NTABS) % NTABS;
+    int nt = (t + NTABS) % NTABS;
+    if (nt == g_tab) return;
+    g_tab_dir = t > g_tab ? 1 : -1;                     /* lists slide in the direction of travel */
+    g_tab_prev = g_tab;
+    g_tab_t = 0;
+    g_enter_t[nt] = 0;
+    g_tab = nt;
     if (g_tab == TAB_STORE && g_store_state == 0) pend(PA_FETCH, 0, 0);
 }
 
@@ -355,7 +364,7 @@ static void tap(int x, int y) {
     if (y < TAB_H) { switch_tab(x * NTABS / SCR_BW); return; }
     int i = (int)((y - LIST_Y + g_scroll[g_tab]) / ROW_H);
     if (i < 0 || i >= item_count(g_tab)) return;
-    if (i == g_sel[g_tab]) pend(PA_PRIMARY, 0, 0);
+    if (i == g_sel[g_tab]) { g_press = 1.0f; pend(PA_PRIMARY, 0, 0); }
     else g_sel[g_tab] = i;
 }
 
@@ -365,6 +374,16 @@ static void update(float dt) {
     hidTouchRead(&tp);
     gx_bg_update(dt);
     if (toast.t > 0) { toast.t -= dt; toast.in = clampf(toast.in + dt / 0.3f, 0, 1); }
+    g_tab_t = clampf(g_tab_t + dt / 0.32f, 0, 1);
+    for (int k = 0; k < NTABS; k++) g_enter_t[k] += dt;
+    for (int k = 0; k < g_mods.n && k < 256; k++) g_knob[k] = approach(g_knob[k], g_mods.items[k].enabled ? 1.0f : 0.0f, dt, 16.0f);
+    g_press = approach(g_press, 0, dt, 7.0f);
+    {
+        int key = g_tab * 100000 + g_sel[g_tab];
+        if (key != g_detail_key) { g_detail_key = key; g_detail_t = 0; }
+        g_detail_t += dt;
+    }
+    if (g_celebrate > 0) g_celebrate -= dt;
     g_tabx = approach(g_tabx, (float)g_tab * (SCR_BW / (float)NTABS), dt, 18.0f);
     for (int t = 0; t < NTABS; t++) {
         g_scroll[t] = approach(g_scroll[t], g_scroll_t[t], dt, 18.0f);
@@ -394,7 +413,7 @@ static void update(float dt) {
     if (kd & KEY_L) switch_tab(g_tab - 1);
     if ((kr & KEY_DOWN) && g_sel[g_tab] + 1 < n) { g_sel[g_tab]++; keep_visible(); }
     if ((kr & KEY_UP) && g_sel[g_tab] > 0) { g_sel[g_tab]--; keep_visible(); }
-    if (kd & KEY_A) pend(PA_PRIMARY, 0, 0);
+    if (kd & KEY_A) { g_press = 1.0f; pend(PA_PRIMARY, 0, 0); }
     if ((kd & KEY_X) && g_tab == TAB_MODS && g_sel[TAB_MODS] < g_mods.n) {
         open_confirm("Remove mod", "Delete this mod's package from the SD card? (the overlay changes after the next apply)", A_REMOVE_MOD, g_sel[TAB_MODS]);
     }
@@ -424,31 +443,52 @@ static void update(float dt) {
 
 /* ------------------------------------------------------------------ drawing */
 
-static void chip(float x, float y, float w, const char *s, u32 bg) {
-    gx_rrect(x, y, w, 18, 5, bg);
-    gx_text(x + w / 2, y + 2, 0.4f, RGBA(20, 6, 40, 255), TX_CENTER, s);
+/* the game's submarine icons face left: everything that moves, moves bow first (right to left) */
+
+static void chip(float x, float y, float w, const char *s, u32 bg, float a) {
+    gx_rrect(x, y, w, 18, 5, col_alpha(bg, a));
+    gx_text(x + w / 2, y + 2, 0.4f, col_alpha(RGBA(20, 6, 40, 255), a), TX_CENTER, s);
 }
 
-static void draw_toggle(float x, float y, int on) {
-    gx_rrect(x, y, 44, 22, 11, on ? COL_ACCENT : RGBA(70, 52, 104, 255));
-    gx_circle(x + (on ? 33 : 11), y + 11, 8.5f, RGBA(245, 240, 255, 255));
+static void draw_toggle(float x, float y, float k, float a) {
+    gx_rrect(x, y, 44, 22, 11, col_alpha(col_mix(RGBA(70, 52, 104, 255), COL_ACCENT, k), a));
+    gx_circle(x + 11 + 22 * k, y + 11 + 1, 8.5f, col_alpha(RGBA(0, 0, 0, 60), a));
+    gx_circle(x + 11 + 22 * k, y + 11, 8.5f, col_alpha(RGBA(245, 240, 255, 255), a));
 }
 
-static void draw_gear(float cx, float cy, float r, u32 c) {
+static void draw_gear(float cx, float cy, float r, u32 c, float spin) {
     gx_circle(cx, cy, r * 0.72f, c);
     for (int k = 0; k < 8; k++) {
-        float a = (float)k * 0.785398f + (float)gx_time() * 0.5f;
-        gx_circle(cx + cosf(a) * r, cy + sinf(a) * r, r * 0.26f, c);
+        float an = (float)k * 0.785398f + spin;
+        gx_circle(cx + cosf(an) * r, cy + sinf(an) * r, r * 0.26f, c);
     }
     gx_circle(cx, cy, r * 0.32f, RGBA(34, 16, 70, 255));
 }
 
-static void draw_row(int tab, int i, float y, int selected) {
-    float x = 8, w = 304, h = ROW_H - 4;
-    gx_shadow_rrect(x, y, w, h, 6, 3);
-    gx_rrect(x, y, w, h, 6, selected ? COL_PANEL2 : COL_PANEL);
-    if (selected) { gx_rrect_outline(x, y, w, h, 6, COL_ACCENT); gx_rect(x + 1, y + 6, 3, h - 12, COL_ACCENT); }
+/* a few bubbles leaving the stern (right end) of a submarine drawn at x..x+w */
+static void stern_bubbles(float x, float w, float y, float h, float t, float a, int seed) {
+    for (int k = 0; k < 4; k++) {
+        float age = fmodf(t * 0.9f + (float)k * 0.25f + (float)seed * 0.37f, 1.0f);
+        float bx = x + w + 2 + age * 10.0f + (float)(k & 1) * 3.0f;
+        float by = y + h * 0.55f - age * 14.0f;
+        gx_circle(bx, by, 1.2f + age * 1.6f, RGBA(220, 200, 255, (u8)(150 * a * (1.0f - age))));
+    }
+}
+
+static float row_alpha(int tab, int i) {
+    float e = clampf((g_enter_t[tab] - (float)i * 0.035f) / 0.22f, 0, 1);
+    return ease_out_cubic(e);
+}
+
+static void draw_row_panel(float x, float y, float w, float h, float a) {
+    gx_shadow_rrect(x, y, w, h, 7, 3);
+    gx_rrect(x, y, w, h, 7, col_alpha(COL_PANEL, a));
+    gx_rect(x + 7, y + 1, w - 14, 1, col_alpha(RGBA(255, 255, 255, 26), a));      /* top sheen */
+}
+
+static void draw_row_content(int tab, int i, float x, float y, float w, float h, float a, int selected) {
     char sub[160];
+    float t = (float)gx_time();
     if (tab == TAB_MODS || tab == TAB_STORE) {
         int icon, dim = 0;
         const char *name, *author, *version;
@@ -459,86 +499,185 @@ static void draw_row(int tab, int i, float y, int selected) {
             const StoreEntry *e = &g_store.e[i];
             icon = icon_of(e->id, e->icon); name = e->name; author = e->author; version = e->version;
         }
-        gx_img(SH_ICONS, IC_SUB(icon), x + 8, y + (h - 19) / 2, 56, 19, 1.0f, dim);
+        float bob = selected ? sinf(t * 2.4f) * 1.5f : 0.0f;
+        gx_rrect(x + 6, y + 5, 62, h - 10, 5, col_alpha(RGBA(14, 6, 32, 200), a));
+        gx_img(SH_ICONS, IC_SUB(icon), x + 9, y + (h - 19) / 2 + bob, 56, 19, a, dim);
+        if (selected && !dim) stern_bubbles(x + 9, 56, y + (h - 19) / 2 + bob, 19, t, a * 0.8f, i);
+        snprintf(sub, sizeof sub, "v%s  by %s", version, author);
         if (tab == TAB_MODS) {
             const ModItem *m = &g_mods.items[i];
-            gx_text_fit(x + 72, y + 3, 150, 0.5f, m->valid ? COL_TEXT : COL_BAD, TX_LEFT, name);
-            snprintf(sub, sizeof sub, "v%s  by %s", version, author);
-            gx_text_fit(x + 72, y + 19, 160, 0.38f, COL_DIM, TX_LEFT, m->valid ? sub : m->problem);
-            if (m->valid) draw_toggle(x + w - 54, y + 6, m->enabled);
-            else chip(x + w - 54, y + 8, 44, "ERROR", COL_BAD);
+            gx_text_fit(x + 76, y + 3, 150, 0.5f, col_alpha(m->valid ? COL_TEXT : COL_BAD, a), TX_LEFT, name);
+            gx_text_fit(x + 76, y + 19, 156, 0.38f, col_alpha(COL_DIM, a), TX_LEFT, m->valid ? sub : m->problem);
+            if (m->valid) draw_toggle(x + w - 54, y + 6, i < 256 ? g_knob[i] : (float)m->enabled, a);
+            else chip(x + w - 54, y + 8, 44, "ERROR", COL_BAD, a);
         } else {
             const StoreEntry *e = &g_store.e[i];
-            gx_text_fit(x + 72, y + 3, 150, 0.5f, COL_TEXT, TX_LEFT, name);
-            snprintf(sub, sizeof sub, "v%s  by %s", version, author);
-            gx_text_fit(x + 72, y + 19, 160, 0.38f, COL_DIM, TX_LEFT, sub);
+            gx_text_fit(x + 76, y + 3, 150, 0.5f, col_alpha(COL_TEXT, a), TX_LEFT, name);
+            gx_text_fit(x + 76, y + 19, 156, 0.38f, col_alpha(COL_DIM, a), TX_LEFT, sub);
             int m = find_mod(e->id);
-            if (m < 0) chip(x + w - 66, y + 8, 56, "GET", COL_ACCENT);
-            else if (version_cmp(g_mods.items[m].meta.version, e->version) < 0) chip(x + w - 66, y + 8, 56, "UPDATE", COL_BRASS);
-            else chip(x + w - 66, y + 8, 56, "INSTALLED", COL_GOOD);
+            if (m < 0) chip(x + w - 66, y + 8, 56, "GET", COL_ACCENT, a);
+            else if (version_cmp(g_mods.items[m].meta.version, e->version) < 0) chip(x + w - 66, y + 8, 56, "UPDATE", col_mix(COL_BRASS, RGBA(255, 240, 200, 255), 0.3f + 0.3f * sinf(t * 4.0f)), a);
+            else chip(x + w - 66, y + 8, 56, "INSTALLED", COL_GOOD, a);
         }
     } else {
         u32 c = i == T_RESET ? COL_BAD : COL_BRASS;
-        draw_gear(x + 22, y + h / 2, 7, col_alpha(c, 0.9f));
-        gx_text_fit(x + 42, y + 9, 230, 0.52f, c, TX_LEFT, TOOL_NAMES[i]);
-        gx_tri(x + w - 14, y + 11, x + w - 14, y + 23, x + w - 6, y + 17, COL_DIM);
+        draw_gear(x + 24, y + h / 2, 7, col_alpha(c, 0.9f * a), selected ? t * 1.6f : 0.0f);
+        gx_text_fit(x + 44, y + 9, 228, 0.52f, col_alpha(c, a), TX_LEFT, TOOL_NAMES[i]);
+        float nudge = selected ? sinf(t * 5.0f) * 2.0f + 2.0f : 0.0f;
+        gx_tri(x + w - 16 + nudge, y + 11, x + w - 16 + nudge, y + 23, x + w - 8 + nudge, y + 17, col_alpha(COL_DIM, a));
+    }
+}
+
+static void draw_list(int tab, float xoff, float alpha, int active) {
+    int n = item_count(tab);
+    float base = LIST_Y - g_scroll[tab];
+    float x = 8 + xoff, w = 304, h = ROW_H - 4;
+    if (tab == TAB_STORE && g_store_state != 1) {
+        gx_img(SH_ICONS, IC_CREW(6), SCR_BW / 2 - 20 + xoff, 66, 40, 40, alpha, false);
+        gx_text(SCR_BW / 2 + xoff, 112, 0.5f, col_alpha(COL_TEXT, alpha), TX_CENTER, g_store_state == 2 ? "The store could not be reached." : "Press A to load the store.");
+        if (g_store_state == 2) gx_text_fit(SCR_BW / 2 + xoff, 132, 280, 0.4f, col_alpha(COL_BAD, alpha), TX_CENTER, g_store_err);
+        return;
+    }
+    if (n == 0) {
+        float t = (float)gx_time();
+        gx_img(SH_ICONS, IC_SUB(((int)(t / 4.0f)) % 36), SCR_BW / 2 - 32 + xoff, 64 + sinf(t * 2.0f) * 3.0f, 64, 22, alpha * 0.8f, false);
+        gx_text(SCR_BW / 2 + xoff, 98, 0.5f, col_alpha(COL_TEXT, alpha), TX_CENTER, tab == TAB_MODS ? "No mods on board yet." : "The store is empty.");
+        if (tab == TAB_MODS) {
+            gx_text(SCR_BW / 2 + xoff, 122, 0.42f, col_alpha(COL_DIM, alpha), TX_CENTER, "Open the Store tab (R), or put .sdmod files in");
+            gx_text(SCR_BW / 2 + xoff, 138, 0.42f, col_alpha(COL_DIM, alpha), TX_CENTER, "sdmc:/3ds/SDSWModManager/mods/");
+        }
+        return;
+    }
+    /* 1. panels */
+    for (int i = 0; i < n; i++) {
+        float y = base + i * ROW_H;
+        if (y > SCR_H || y + ROW_H < TAB_H) continue;
+        float ra = alpha * row_alpha(tab, i);
+        draw_row_panel(x + (1.0f - ra) * 24.0f, y, w, h, ra);
+    }
+    /* 2. the selection glides from row to row */
+    if (active && g_sel[tab] < n) {
+        float y = base + g_selpos[tab];
+        float glow = 0.16f + 0.25f * g_press + 0.05f * sinf((float)gx_time() * 3.0f);
+        gx_rrect(x - 2, y - 2, w + 4, h + 4, 9, col_alpha(COL_ACCENT, glow * 0.45f * alpha));
+        gx_rrect(x, y, w, h, 7, col_alpha(COL_ACCENT, glow * alpha));
+        gx_rrect_outline(x, y, w, h, 7, col_alpha(COL_ACCENT, alpha));
+        gx_rect(x + 1, y + 7, 3, h - 14, col_alpha(COL_ACCENT, alpha));
+    }
+    /* 3. content */
+    for (int i = 0; i < n; i++) {
+        float y = base + i * ROW_H;
+        if (y > SCR_H || y + ROW_H < TAB_H) continue;
+        float ra = alpha * row_alpha(tab, i);
+        draw_row_content(tab, i, x + (1.0f - ra) * 24.0f, y, w, h, ra, active && i == g_sel[tab]);
     }
 }
 
 static void draw_bottom(void) {
     gx_bg_draw(SCR_BW, SCR_H, g_scroll[g_tab] * 0.4f);
-    int n = item_count(g_tab);
-    float base = LIST_Y - g_scroll[g_tab];
-    if (g_tab == TAB_STORE && g_store_state != 1) {
-        gx_text(SCR_BW / 2, 90, 0.5f, COL_TEXT, TX_CENTER, g_store_state == 2 ? "The store could not be reached." : "Press A to load the store.");
-        if (g_store_state == 2) gx_text_fit(SCR_BW / 2, 112, 280, 0.4f, COL_BAD, TX_CENTER, g_store_err);
-    } else if (n == 0) {
-        gx_text(SCR_BW / 2, 80, 0.5f, COL_TEXT, TX_CENTER, g_tab == TAB_MODS ? "No mods installed yet." : "The store is empty.");
-        if (g_tab == TAB_MODS) {
-            gx_text(SCR_BW / 2, 104, 0.42f, COL_DIM, TX_CENTER, "Open the Store tab (R), or put .sdmod files in");
-            gx_text(SCR_BW / 2, 120, 0.42f, COL_DIM, TX_CENTER, "sdmc:/3ds/SDSWModManager/mods/");
-        }
+    if (g_tab_t < 1.0f && g_tab_prev >= 0) {
+        float e = ease_in_out(g_tab_t);
+        float out_a = clampf(1.0f - e * 2.2f, 0, 1), in_a = clampf((e - 0.3f) / 0.7f, 0, 1);   /* barely overlap */
+        draw_list(g_tab_prev, -(float)g_tab_dir * e * 120.0f, out_a, 0);
+        draw_list(g_tab, (float)g_tab_dir * (1.0f - e) * 120.0f, in_a, 1);
     } else {
-        for (int i = 0; i < n; i++) {
-            float y = base + i * ROW_H;
-            if (y > SCR_H || y + ROW_H < TAB_H) continue;
-            draw_row(g_tab, i, y, i == g_sel[g_tab]);
-        }
+        draw_list(g_tab, 0, 1.0f, 1);
     }
     /* tab bar */
-    gx_grad_v(0, 0, SCR_BW, TAB_H, RGBA(24, 10, 52, 252), RGBA(34, 16, 70, 245));
+    float t = (float)gx_time();
+    gx_grad_v(0, 0, SCR_BW, TAB_H, RGBA(24, 10, 52, 252), RGBA(38, 18, 76, 248));
     gx_rect(0, TAB_H - 1, SCR_BW, 1, COL_EDGE);
     float tw = SCR_BW / (float)NTABS;
-    for (int t = 0; t < NTABS; t++) {
-        float cx = tw * t + tw / 2;
-        u32 c = t == g_tab ? COL_TEXT : COL_DIM;
-        float a = t == g_tab ? 1.0f : 0.6f;
-        if (t == TAB_MODS) gx_img(SH_ICONS, IC_SUB(4), cx - 42, 9, 30, 10, a, false);
-        else if (t == TAB_STORE) gx_img(SH_ICONS, IC_CREW(6), cx - 36, 4, 20, 20, a, false);
-        else draw_gear(cx - 27, 15, 7, col_alpha(COL_BRASS, a));
-        gx_text(cx + 10, 6, 0.52f, c, TX_CENTER, TAB_NAMES[t]);
+    gx_rrect(g_tabx + 6, 3, tw - 12, TAB_H - 7, 7, RGBA(182, 116, 255, 40));
+    for (int k = 0; k < NTABS; k++) {
+        float cx = tw * k + tw / 2;
+        int on = k == g_tab;
+        u32 c = on ? COL_TEXT : COL_DIM;
+        float a = on ? 1.0f : 0.55f;
+        float bob = on ? sinf(t * 3.0f) * 1.5f : 0.0f;
+        if (k == TAB_MODS) gx_img(SH_ICONS, IC_SUB(4), cx - 44, 9 + bob, 30, 10, a, false);
+        else if (k == TAB_STORE) gx_img(SH_ICONS, IC_CREW(6), cx - 37, 4 + bob, 20, 20, a, false);
+        else draw_gear(cx - 28, 14 + bob, 6.5f, col_alpha(COL_BRASS, a), on ? t * 1.2f : 0.0f);
+        gx_text(cx + 10, 6, 0.52f, c, TX_CENTER, TAB_NAMES[k]);
     }
-    gx_rect(g_tabx + 14, TAB_H - 3, tw - 28, 3, COL_ACCENT);
+    gx_rect(g_tabx + 16, TAB_H - 3, tw - 32, 3, COL_ACCENT);
+}
+
+/* sonar screen behind the selected submarine */
+static void draw_sonar(float x, float y, float w, float h, float t) {
+    float cx = x + w / 2, cy = y + h / 2;
+    gx_rrect(x, y, w, h, 8, RGBA(10, 4, 26, 230));
+    for (int k = 1; k < 4; k++) gx_rect(x + 6, y + h * k / 4.0f, w - 12, 1, RGBA(182, 116, 255, 26));
+    for (int k = 1; k < 6; k++) gx_rect(x + w * k / 6.0f, y + 5, 1, h - 10, RGBA(182, 116, 255, 22));
+    float rx = w / 2 - 8, ry = h / 2 - 6;
+    float ang = t * 1.8f;
+    for (int k = 0; k < 7; k++) {                       /* sweep with a fading trail */
+        float an = ang - (float)k * 0.09f;
+        gx_line(cx, cy, cx + cosf(an) * rx, cy + sinf(an) * ry, 1.5f, RGBA(182, 116, 255, (u8)(120 - k * 16)));
+    }
+    float r = fmodf(t * 0.6f, 1.0f);                    /* ping ring */
+    for (int k = 0; k < 28; k++) {
+        float an = (float)k * 6.2832f / 28.0f;
+        gx_circle(cx + cosf(an) * rx * r, cy + sinf(an) * ry * r, 1.0f, RGBA(220, 190, 255, (u8)(150 * (1.0f - r))));
+    }
+    gx_rrect_outline(x, y, w, h, 8, COL_EDGE);
+}
+
+static void hint_key(float *x, float y, const char *key, const char *label, int draw) {
+    float kw = gx_text_w(key, 0.38f) + 10;
+    if (kw < 16) kw = 16;
+    if (draw) {
+        gx_rrect(*x, y, kw, 16, 8, RGBA(182, 116, 255, 220));
+        gx_text(*x + kw / 2, y + 1, 0.38f, RGBA(20, 6, 40, 255), TX_CENTER, key);
+        gx_text(*x + kw + 4, y + 1, 0.42f, COL_DIM, TX_LEFT, label);
+    }
+    *x += kw + 4 + gx_text_w(label, 0.42f) + 12;
+}
+
+static void draw_hints(void) {
+    static const char *mods[][2] = { { "A", "on / off" }, { "X", "remove" }, { "START", "apply" }, { "L R", "tabs" } };
+    static const char *store[][2] = { { "A", "install" }, { "START", "apply" }, { "L R", "tabs" }, { "B", "quit" } };
+    static const char *tools[][2] = { { "A", "run" }, { "L R", "tabs" }, { "B", "quit" } };
+    const char *(*h)[2] = g_tab == TAB_MODS ? mods : g_tab == TAB_STORE ? store : tools;
+    int n = g_tab == TAB_TOOLS ? 3 : 4;
+    float w = 0;
+    for (int i = 0; i < n; i++) hint_key(&w, 0, h[i][0], h[i][1], 0);
+    float x = (SCR_TW - (w - 12)) / 2;
+    for (int i = 0; i < n; i++) hint_key(&x, 220, h[i][0], h[i][1], 1);
 }
 
 static void draw_top(void) {
     float t = (float)gx_time();
     gx_bg_draw(SCR_TW, SCR_H, 0);
-    gx_grad_v(0, 0, SCR_TW, 26, RGBA(24, 10, 52, 240), RGBA(34, 16, 70, 200));
-    gx_rect(0, 25, SCR_TW, 1, COL_EDGE);
-    gx_text(10, 4, 0.52f, COL_ACCENT, TX_LEFT, "DIZCAT'S SDSW MOD MANAGER");
-    if (g_dirty) {
-        float p = 0.5f + 0.5f * sinf(t * 5.0f);
-        gx_circle(290, 13, 4, col_alpha(COL_BRASS, 0.5f + 0.5f * p));
-        gx_text(298, 4, 0.5f, COL_BRASS, TX_LEFT, "NOT APPLIED");
-    } else if (g_game) {
-        gx_circle(318, 13, 4, COL_GOOD);
-        gx_text(326, 4, 0.5f, COL_GOOD, TX_LEFT, game_source() == 2 ? "READY*" : "READY");
-    } else {
-        gx_circle(284, 13, 4, COL_BAD);
-        gx_text(292, 4, 0.5f, COL_BAD, TX_LEFT, "GAME NOT FOUND");
+
+    /* ambient: submarines cruising bow first at three depths, behind everything */
+    static const struct { float speed, y, w, a, phase; } lane[2] = { { 7, 38, 34, 0.32f, 0 }, { 13, 66, 52, 0.5f, 260 } };
+    for (int k = 0; k < 2; k++) {
+        float span = SCR_TW + lane[k].w + 40;
+        float d = fmodf(t * lane[k].speed + lane[k].phase, span);
+        float x = SCR_TW + 20 - d;
+        float h = lane[k].w * 22.0f / 64.0f;
+        int icon = ((int)((t * lane[k].speed + lane[k].phase) / span) * 7 + k * 11) % 36;
+        float y = lane[k].y + sinf(t * 1.3f + k) * 2.5f;
+        gx_img(SH_ICONS, IC_SUB(icon), x, y, lane[k].w, h, lane[k].a, false);
+        stern_bubbles(x, lane[k].w, y, h, t + k, lane[k].a, k);
     }
 
+    /* header */
+    gx_grad_v(0, 0, SCR_TW, 26, RGBA(24, 10, 52, 245), RGBA(38, 18, 76, 215));
+    gx_rect(0, 25, SCR_TW, 1, COL_EDGE);
+    gx_text(10, 4, 0.52f, COL_ACCENT, TX_LEFT, "DIZCAT'S SDSW MOD MANAGER");
+    const char *st; u32 sc; float lamp = 0.6f + 0.4f * sinf(t * 3.0f);
+    if (g_dirty) { st = "NOT APPLIED"; sc = COL_BRASS; lamp = 0.5f + 0.5f * sinf(t * 7.0f); }
+    else if (g_game) { st = game_source() == 2 ? "READY*" : "READY"; sc = COL_GOOD; }
+    else { st = "GAME NOT FOUND"; sc = COL_BAD; }
+    float sw = gx_text_w(st, 0.5f);
+    float lx = SCR_TW - 14 - sw - 12;
+    gx_circle(lx, 13, 7.0f, col_alpha(sc, 0.25f * lamp));
+    gx_circle(lx, 13, 4.0f, col_alpha(sc, 0.6f + 0.4f * lamp));
+    gx_text(lx + 10, 4, 0.5f, sc, TX_LEFT, st);
+
+    /* what is selected */
     int i = g_sel[g_tab], n = item_count(g_tab);
     const char *title = "", *meta = "", *desc = "", *extra = "";
     char metabuf[160] = "", extrabuf[200] = "", descbuf[420] = "";
@@ -572,35 +711,61 @@ static void draw_top(void) {
         desc = g_tab == TAB_MODS ? "Install mods from the Store tab, switch them on here, then press START to apply them." : "Browse mods made by the community.";
     }
 
-    /* band: logo, a submarine cruising, and the selected mod's submarine */
+    /* logo + sonar with the selected submarine diving in from the right, bow first */
     gx_img(SH_ICONS, IC_LOGO, 8, 30 + sinf(t * 1.1f) * 1.5f, 150, 63, 1.0f, false);
-    {
-        int k = ((int)(t / 9.0f)) % 36;
-        float x = fmodf(t * 16.0f, 150.0f) + 150.0f;
-        gx_img(SH_ICONS, IC_SUB(k), x - 40, 60 + sinf(t * 1.7f) * 4.0f, 64, 22, 0.55f, false);
+    float de = ease_out_cubic(clampf(g_detail_t / 0.45f, 0, 1));
+    draw_sonar(262, 30, 130, 64, t);
+    if (thumb >= 0) {
+        float sx = 277 + (1.0f - de) * 70.0f, sy = 44 + sinf(t * 1.6f) * 2.0f;
+        gx_img(SH_ICONS, IC_SUB(thumb), sx, sy, 100, 34, de, false);
+        stern_bubbles(sx, 100, sy, 34, t, de, 9);
+    } else {
+        gx_img(SH_ICONS, IC_CREW(((int)(t / 2.5f)) % 40), 303, 38, 48, 48, 1.0f, false);
     }
-    gx_rrect(262, 30, 130, 64, 8, RGBA(20, 8, 44, 205));
-    gx_rrect_outline(262, 30, 130, 64, 8, COL_EDGE);
-    if (thumb >= 0) gx_img(SH_ICONS, IC_SUB(thumb), 270, 44 + sinf(t * 1.6f) * 2.0f, 114, 39, 1.0f, false);
-    else gx_img(SH_ICONS, IC_CREW(((int)(t / 2.0f)) % 40), 301, 42, 48, 48, 1.0f, false);
 
-    /* detail panel */
-    float y = 100;
-    gx_rrect(8, y, 384, 108, 8, RGBA(20, 8, 44, 205));
-    gx_text_fit(20, y + 4, 360, 0.64f, COL_TEXT, TX_LEFT, title);
-    gx_rect(20, y + 30, 360, 2, col_alpha(COL_ACCENT, 0.7f));
-    gx_text_fit(20, y + 35, 360, 0.44f, COL_ACCENT, TX_LEFT, meta);
+    /* detail panel: title slides in, the rest fades after it */
+    float y = 98;
+    gx_shadow_rrect(8, y, 384, 112, 8, 4);
+    gx_rrect(8, y, 384, 112, 8, RGBA(20, 8, 44, 215));
+    gx_rect(16, y + 1, 368, 1, RGBA(255, 255, 255, 24));
+    float ta = de, da = ease_out_cubic(clampf((g_detail_t - 0.12f) / 0.4f, 0, 1));
+    gx_text_fit(20 + (1.0f - ta) * 30.0f, y + 4, 360, 0.64f, col_alpha(COL_TEXT, ta), TX_LEFT, title);
+    gx_rect(20, y + 30, 360.0f * ta, 2, col_alpha(COL_ACCENT, 0.75f));
+    gx_text_fit(20, y + 34, 360, 0.44f, col_alpha(COL_ACCENT, da), TX_LEFT, meta);
     char lines[5][96];
-    int nl = wrap_text(desc, 0.44f, 356, lines, 4);
-    for (int k = 0; k < nl; k++) gx_text(20, y + 52 + k * 14, 0.44f, COL_TEXT, TX_LEFT, lines[k]);
-    gx_text_fit(20, y + 90, 360, 0.4f, extracol, TX_LEFT, extra);
+    int maxl = extra[0] ? 3 : 4;
+    int nl = wrap_text(desc, 0.43f, 356, lines, maxl);
+    for (int k = 0; k < nl; k++) {
+        float la = ease_out_cubic(clampf((g_detail_t - 0.18f - (float)k * 0.05f) / 0.35f, 0, 1));
+        gx_text(20, y + (meta[0] ? 50 : 38) + k * 14, 0.43f, col_alpha(COL_TEXT, la), TX_LEFT, lines[k]);
+    }
+    if (extra[0]) {
+        gx_rect(20, y + 93, 356, 1, col_alpha(RGBA(182, 116, 255, 60), da));
+        gx_text_fit(20, y + 96, 360, 0.4f, col_alpha(extracol, da), TX_LEFT, extra);
+    }
 
-    gx_grad_v(0, 214, SCR_TW, 26, RGBA(24, 10, 52, 180), RGBA(14, 6, 32, 240));
+    /* footer with key badges */
+    gx_grad_v(0, 214, SCR_TW, 26, RGBA(24, 10, 52, 190), RGBA(14, 6, 32, 245));
     gx_rect(0, 214, SCR_TW, 1, COL_EDGE);
-    const char *hint = g_tab == TAB_MODS ? "A: on/off    X: remove    START: apply    L/R: tabs    B: quit"
-                     : g_tab == TAB_STORE ? "A: install / update    START: apply    L/R: tabs    B: quit"
-                                          : "A: run    L/R: tabs    B: quit";
-    gx_text(SCR_TW / 2, 219, 0.44f, COL_DIM, TX_CENTER, hint);
+    draw_hints();
+
+    /* "mods applied" celebration: a burst of bubbles and a stamp */
+    if (g_celebrate > 0) {
+        float p = 1.6f - g_celebrate;                    /* 0 .. 1.6 s */
+        for (int k = 0; k < 26; k++) {
+            float spread = ((float)((k * 37) % 26) / 25.0f - 0.5f) * 2.0f;
+            float sp = 60.0f + (float)((k * 53) % 40);
+            float bx = 200 + spread * 90.0f * p + sinf(p * 6.0f + k) * 4.0f;
+            float by = 214 - sp * p;
+            float ba = clampf(1.0f - p / 1.6f, 0, 1);
+            gx_circle(bx, by, 2.0f + (float)(k % 3), RGBA(220, 200, 255, (u8)(170 * ba)));
+        }
+        float s = ease_out_back(clampf(p / 0.35f, 0, 1));
+        float fa = clampf(g_celebrate / 0.4f, 0, 1);
+        gx_rrect(200 - 110 * s, 150 - 20 * s, 220 * s, 40 * s, 10, col_alpha(RGBA(20, 60, 40, 235), fa));
+        gx_rrect_outline(200 - 110 * s, 150 - 20 * s, 220 * s, 40 * s, 10, col_alpha(COL_GOOD, fa));
+        gx_text(200, 150 - 13 * s, 0.7f * s, col_alpha(COL_GOOD, fa), TX_CENTER, "MODS APPLIED");
+    }
 
     if (toast.t > 0) {
         float in = ease_out_back(toast.in), out = toast.t < 0.4f ? toast.t / 0.4f : 1.0f;
@@ -620,6 +785,7 @@ static void draw_modal(void) {
     float py = 22 + slide, ph = 196;
     gx_shadow_rrect(12, py, 296, ph, 10, 6);
     gx_rrect(12, py, 296, ph, 10, RGBA(34, 16, 70, 255));
+    gx_rect(22, py + 1, 276, 1, RGBA(255, 255, 255, 30));
     gx_rrect_outline(12, py, 296, ph, 10, COL_EDGE);
     gx_text_fit(26, py + 8, 268, 0.6f, M.kind == M_MESSAGE ? COL_BAD : COL_BRASS, TX_LEFT, M.title);
     if (M.kind == M_CONFIRM || M.kind == M_MESSAGE) {
@@ -637,11 +803,14 @@ static void draw_modal(void) {
         gx_text(160, 196 + slide, 0.52f, RGBA(20, 6, 40, 255), TX_CENTER, "OK (A)");
     } else {
         gx_text_fit(26, py + 40, 268, 0.46f, COL_TEXT, TX_LEFT, M.detail);
+        /* the bar fills from the right: the submarine leads it bow first */
         float f = clampf(M.frac, 0, 1), bx = 28, bw = 264, by = py + 118;
+        float fill = 6 + (bw - 6) * f;
         gx_rrect(bx, by, bw, 16, 8, RGBA(14, 6, 32, 255));
-        gx_rrect(bx, by, 6 + (bw - 6) * f, 16, 8, COL_ACCENT);
-        /* a submarine of the game rides the progress bar */
-        gx_img(SH_ICONS, IC_SUB(M.sub), bx + (bw - 56) * f, by - 24 + sinf((float)gx_time() * 6.0f) * 2.0f, 56, 19, 1.0f, false);
+        gx_rrect(bx + bw - fill, by, fill, 16, 8, COL_ACCENT);
+        float sx = bx + bw - fill - 6, sy = by - 24 + sinf((float)gx_time() * 6.0f) * 2.0f;
+        gx_img(SH_ICONS, IC_SUB(M.sub), sx, sy, 56, 19, 1.0f, false);
+        stern_bubbles(sx, 56, sy, 19, (float)gx_time() * 2.0f, 1.0f, 3);
         gx_text(160, py + 146, 0.4f, COL_DIM, TX_CENTER, "B cancels a download");
     }
 }
