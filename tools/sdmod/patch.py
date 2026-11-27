@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 
 from . import lmxb
+from .amxfile import Amx
 
 TYPE_NAMES = {"str": lmxb.T_STR, "int": lmxb.T_INT, "float": lmxb.T_FLOAT}
 
@@ -100,6 +101,34 @@ def _remove(nodes, ids):
         _remove(n.children, ids)
 
 
+def apply_amx_ops(data, ops):
+    """Script patch ("kind": "amx"): replace_string ops on the text constants of the data section. Returns (bytes, changes)."""
+    a = Amx(data)
+    changed = 0
+    for op in ops:
+        rs = op.get("replace_string")
+        if not rs:
+            raise PatchError("unknown amx op (use replace_string)")
+        find, with_, want = rs["find"], rs["with"], int(rs.get("occurrence", 0))
+        if not find or len(with_) > len(find) or not all(32 <= ord(c) < 127 for c in with_):
+            raise PatchError("replace_string: 'with' must be printable ASCII and not longer than 'find'")
+        seen, done, d = 0, False, a.data
+        for i in range(len(d) - len(find)):
+            if i and 32 <= d[i - 1] < 127:
+                continue
+            if all(d[i + j] == ord(find[j]) for j in range(len(find))) and d[i + len(find)] == 0:
+                if seen == want:
+                    for m in range(len(find)):
+                        d[i + m] = ord(with_[m]) if m < len(with_) else 0
+                    changed += 1
+                    done = True
+                    break
+                seen += 1
+        if not done and not op.get("optional"):
+            raise PatchError(f"string {find!r} (occurrence {want}) not found")
+    return (a.to_bytes() if changed else data), changed
+
+
 def find_game_file(romfs_dirs, rel):
     """First existing romfs/<rel> among the given folders (update first, then base)."""
     for d in romfs_dirs:
@@ -129,6 +158,18 @@ def apply_patch_file(patch, romfs_dirs, out_root):
     if not targets:
         raise PatchError(f"game file not found: {pattern}")
     written = []
+    if patch.get("kind") == "amx":
+        for rel, src in sorted(targets.items()):
+            out = Path(out_root) / rel
+            base = out.read_bytes() if out.is_file() else src.read_bytes()
+            new, n = apply_amx_ops(base, patch["ops"])
+            if n:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_bytes(new)
+                written.append(rel)
+        if not written:
+            raise PatchError("the script patch changes nothing (another mod may already have changed those scripts)")
+        return written
     for rel, src in sorted(targets.items()):
         out = Path(out_root) / rel
         base = out.read_bytes() if out.is_file() else src.read_bytes()      # stack on top of earlier patches

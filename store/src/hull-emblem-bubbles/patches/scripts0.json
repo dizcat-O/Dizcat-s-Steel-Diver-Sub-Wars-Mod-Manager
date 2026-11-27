@@ -1,0 +1,22 @@
+{
+  "file": "amx/mode_*.amx",
+  "kind": "amx",
+  "ops": [
+    {
+      "replace_string": {
+        "find": "decal_%d",
+        "with": "bubl",
+        "occurrence": 0
+      },
+      "optional": true
+    },
+    {
+      "replace_string": {
+        "find": "decal_%d",
+        "with": "bubr",
+        "occurrence": 0
+      },
+      "optional": true
+    }
+  ]
+}

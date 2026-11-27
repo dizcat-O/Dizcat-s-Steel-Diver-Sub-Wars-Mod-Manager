@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "hull-emblem-moon",
+  "name": "Hull Emblem: Crescent Moon",
+  "version": "1.0.0",
+  "author": "Dizcat",
+  "description": "Shows a crescent moon emblem on your submarine's hull instead of the win streak number. One colour (grey shades), seen in the customize screen, the periscope and by other players. Turn on only one Hull Emblem mod at a time.",
+  "game": {
+    "title_ids": [
+      "00040000000D7E00"
+    ]
+  },
+  "tags": [
+    "hull",
+    "emblem",
+    "decals"
+  ],
+  "icon": 11
+}

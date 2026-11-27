@@ -67,3 +67,17 @@ Binary attributes (texture data) cannot be patched: ship the replacement file un
 The manager builds the effect of all enabled mods, in order, into `sd:/luma/titles/00040000000D7E00/romfs/` and records
 which mod wrote which file in `sd:/3ds/SDSWModManager/installed.json`. When two mods write the same file, the later one
 wins and the manager warns. Patches stack: two mods that patch different values of one file both apply.
+
+## Script patches (`"kind": "amx"`)
+
+The game logic lives in Pawn scripts (`amx/*.amx`). A patch file with `"kind": "amx"` rewrites text constants of their data
+section, so a mod never ships the scripts themselves:
+
+```json
+{ "file": "amx/mode_*.amx", "kind": "amx",
+  "ops": [ { "replace_string": { "find": "decal_%d", "with": "starl", "occurrence": 0 }, "optional": true } ] }
+```
+
+* `find` is the whole string, `occurrence` (default 0) counts the matches in that script, `with` must be printable ASCII and
+  not longer than `find`. `optional` skips scripts that do not contain it; the patch fails if no script changed.
+* Example: the Hull Emblem mods (`tools/gen_emblem_mods.py`) point the hull number texture names at their own textures.

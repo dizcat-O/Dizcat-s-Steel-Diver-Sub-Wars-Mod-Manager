@@ -3,20 +3,106 @@
   "updated": "2026-11-27",
   "mods": [
     {
-      "id": "purple-fleet-decals",
-      "name": "Purple Fleet Decals",
+      "id": "hull-emblem-bubbles",
+      "name": "Hull Emblem: Bubbles",
       "version": "1.0.0",
       "author": "Dizcat",
-      "description": "Six new decals for your submarine: star, sonar rings, submarine, gear, crescent moon and bubbles. They take the place of six of the stock decals (01, 02, 03, 07, 17, 19) in the paint screen.",
+      "description": "Shows a bubbles emblem on your submarine's hull instead of the win streak number. One colour (grey shades), seen in the customize screen, the periscope and by other players. Turn on only one Hull Emblem mod at a time.",
       "tags": [
-        "paint",
+        "hull",
+        "emblem",
+        "decals"
+      ],
+      "icon": 13,
+      "size": 3801,
+      "sha256": "faf284e21af4572a48ffa9c798de83c9ce0f31de002ad197b5490a512d1d17a2",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/hull-emblem-bubbles.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem-bubbles.tex"
+    },
+    {
+      "id": "hull-emblem-gear",
+      "name": "Hull Emblem: Gear",
+      "version": "1.0.0",
+      "author": "Dizcat",
+      "description": "Shows a gear emblem on your submarine's hull instead of the win streak number. One colour (grey shades), seen in the customize screen, the periscope and by other players. Turn on only one Hull Emblem mod at a time.",
+      "tags": [
+        "hull",
+        "emblem",
+        "decals"
+      ],
+      "icon": 9,
+      "size": 3565,
+      "sha256": "75e489f6aa6cf8640965d46b9fed742c854d26cb01f482372ec6b778f7a3a887",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/hull-emblem-gear.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem-gear.tex"
+    },
+    {
+      "id": "hull-emblem-moon",
+      "name": "Hull Emblem: Crescent Moon",
+      "version": "1.0.0",
+      "author": "Dizcat",
+      "description": "Shows a crescent moon emblem on your submarine's hull instead of the win streak number. One colour (grey shades), seen in the customize screen, the periscope and by other players. Turn on only one Hull Emblem mod at a time.",
+      "tags": [
+        "hull",
+        "emblem",
         "decals"
       ],
       "icon": 11,
-      "size": 5016,
-      "sha256": "e52c625780f956cf6c79b5482fb4ded76f5c8fac8849370e070e93136b8aeb70",
-      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/purple-fleet-decals.sdmod",
-      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/purple-fleet-decals.tex"
+      "size": 3713,
+      "sha256": "970ae5d112fb2f1287592f46d20a9c2d0d9f0f1cb5f939b631c96aa1aa09d87d",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/hull-emblem-moon.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem-moon.tex"
+    },
+    {
+      "id": "hull-emblem-rings",
+      "name": "Hull Emblem: Sonar Rings",
+      "version": "1.0.0",
+      "author": "Dizcat",
+      "description": "Shows a sonar rings emblem on your submarine's hull instead of the win streak number. One colour (grey shades), seen in the customize screen, the periscope and by other players. Turn on only one Hull Emblem mod at a time.",
+      "tags": [
+        "hull",
+        "emblem",
+        "decals"
+      ],
+      "icon": 5,
+      "size": 4132,
+      "sha256": "266e32e2b2edf89804d3f364289a638c1803783e2904497c94f45b440d03f519",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/hull-emblem-rings.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem-rings.tex"
+    },
+    {
+      "id": "hull-emblem-star",
+      "name": "Hull Emblem: Star",
+      "version": "1.0.0",
+      "author": "Dizcat",
+      "description": "Shows a star emblem on your submarine's hull instead of the win streak number. One colour (grey shades), seen in the customize screen, the periscope and by other players. Turn on only one Hull Emblem mod at a time.",
+      "tags": [
+        "hull",
+        "emblem",
+        "decals"
+      ],
+      "icon": 3,
+      "size": 3455,
+      "sha256": "684910dc9b5465e48dc2e750ad758bc353c3f5b727cf1eb14a8e441d93b1838a",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/hull-emblem-star.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem-star.tex"
+    },
+    {
+      "id": "hull-emblem-submarine",
+      "name": "Hull Emblem: Submarine",
+      "version": "1.0.0",
+      "author": "Dizcat",
+      "description": "Shows a submarine emblem on your submarine's hull instead of the win streak number. One colour (grey shades), seen in the customize screen, the periscope and by other players. Turn on only one Hull Emblem mod at a time.",
+      "tags": [
+        "hull",
+        "emblem",
+        "decals"
+      ],
+      "icon": 7,
+      "size": 3654,
+      "sha256": "878d73338f6d16d1659b08999c41c19d06024d4260e9a274cf03bc05333c37cc",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/hull-emblem-submarine.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem-submarine.tex"
     },
     {
       "id": "sonar-title-theme",

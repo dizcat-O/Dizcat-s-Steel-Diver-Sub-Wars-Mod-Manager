@@ -1,6 +1,8 @@
 """Disassemble a game .amx:  python amxdis.py file.amx > listing.txt   (strings of the data section are shown next to operands)"""
 import sys
-from amxfile import Amx, OPS
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from sdmod.amxfile import Amx, OPS
 
 
 def listing(a):

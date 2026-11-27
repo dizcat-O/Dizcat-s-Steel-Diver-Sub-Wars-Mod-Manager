@@ -1,0 +1,22 @@
+{
+  "file": "amx/pscope_player.amx",
+  "kind": "amx",
+  "ops": [
+    {
+      "replace_string": {
+        "find": "decal_%d",
+        "with": "subl",
+        "occurrence": 0
+      },
+      "optional": true
+    },
+    {
+      "replace_string": {
+        "find": "decal_%d",
+        "with": "subr",
+        "occurrence": 0
+      },
+      "optional": true
+    }
+  ]
+}

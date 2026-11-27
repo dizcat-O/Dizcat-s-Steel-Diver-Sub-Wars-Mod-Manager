@@ -15,9 +15,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "tools" / "amx"))
+
 from sdmod import lmxb  # noqa: E402
-from amxfile import Amx  # noqa: E402
+from sdmod.amxfile import Amx  # noqa: E402
 import gen_store_mods as g  # noqa: E402
 
 GAME = ROOT.parent / "02_Unpacked"

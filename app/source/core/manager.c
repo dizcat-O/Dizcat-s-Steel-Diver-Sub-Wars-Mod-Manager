@@ -3,6 +3,7 @@
 #include "lmxb.h"
 #include "mjson.h"
 #include "patch.h"
+#include "amx.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -126,7 +127,8 @@ static int run_patch(const JVal *patch, GameFs *g, const char *out_root, FileSet
     char **rels = NULL; int n = 0;
     if (!g) { seterr(err, errsz, "%s", "the game's files are not available (is Steel Diver installed on the SD card?)"); return -1; }
     if (g->glob(g->ctx, pattern, &rels, &n) != 0 || n == 0) { names_free(rels, 0); seterr(err, errsz, "game file not found: %s", pattern); return -1; }
-    int rc = 0;
+    int rc = 0, touched = 0;
+    int is_amx = !strcmp(json_str(json_get(patch, "kind"), ""), "amx");
     for (int i = 0; i < n && rc == 0; i++) {
         uint8_t *src = NULL; size_t sl = 0;
         char out_path[700];
@@ -138,6 +140,20 @@ static int run_patch(const JVal *patch, GameFs *g, const char *out_root, FileSet
         }
         if (!stacked && g->read(g->ctx, rels[i], &src, &sl) != 0) { seterr(err, errsz, "cannot read game file %s", rels[i]); rc = -1; break; }
         char perr[96];
+        if (is_amx) {                                              /* script patch: text constants of the data section */
+            uint8_t *ob = NULL; size_t ol = 0;
+            int ch = amx_apply_ops(src, sl, ops, &ob, &ol, perr, sizeof perr);
+            free(src);
+            if (ch < 0) { snprintf(err, errsz, "%s: %s", rels[i], perr); rc = -1; break; }
+            if (ch == 0) continue;
+            touched++;
+            if (out_root) {
+                if (fsu_write_file(out_path, ob, ol) != 0) { seterr(err, errsz, "cannot write %s", rels[i]); rc = -1; }
+                else fs_set(written, rels[i], owner);
+            }
+            free(ob);
+            continue;
+        }
         LxDoc *d = lx_parse(src, sl, perr, sizeof perr);
         free(src);
         if (!d) { snprintf(err, errsz, "%s: %s", rels[i], perr); rc = -1; break; }
@@ -152,6 +168,7 @@ static int run_patch(const JVal *patch, GameFs *g, const char *out_root, FileSet
         lx_free(d);
     }
     names_free(rels, n);
+    if (rc == 0 && is_amx && touched == 0) { seterr(err, errsz, "%s", "the script patch changes nothing (another mod may already have changed those scripts)"); rc = -1; }
     return rc;
 }
 
