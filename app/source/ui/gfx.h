@@ -77,9 +77,10 @@ float gx_text_w(const char *s, float scale);
 void gx_img(int sheet, int idx, float x, float y, float w, float h, float alpha, bool dim);
 void gx_img_size(int sheet, int idx, float *w, float *h);
 
-/* ---- mod preview pictures (128x64 RGB565, see tools/sdmod/preview.py) ---- */
-typedef struct { C3D_Tex tex; Tex3DS_SubTexture st; int ok; } GxPreview;
-int gx_preview_load(GxPreview *p, const uint8_t *data, size_t len);      /* validates the file strictly, 0 on success */
+/* ---- mod preview pictures (128x64 tex3ds atlas, see tools/sdmod/preview.py) ---- */
+typedef struct { C2D_SpriteSheet sheet; C2D_Image img; int ok; } GxPreview;
+int gx_pic_load(GxPreview *p, const uint8_t *data, size_t len);          /* any one image tex3ds atlas, 0 on success */
+int gx_preview_load(GxPreview *p, const uint8_t *data, size_t len);      /* same, but it must be 128x64 */
 void gx_preview_free(GxPreview *p);
 void gx_preview_draw(const GxPreview *p, float x, float y, float w, float h, float alpha);
 

@@ -32,12 +32,18 @@ GameFs *gamefs_open_dirs(const char *const *roots, int nroots);
 void gamefs_close(GameFs *g);
 
 /* ---- mods ---- */
-typedef struct { char id[64], name[96], version[24], author[64], desc[256]; int icon; } ModMeta;       /* icon: game sub icon 0..35, -1 = pick from the id */
+/* options of a mod (docs/MOD_FORMAT.md): the user picks one choice per option, its files options/<opt>/<choice>/romfs/ are added */
+#define MOD_MAX_OPT 3
+#define MOD_MAX_CH 12
+typedef struct { char id[24], name[40]; } ModChoice;
+typedef struct { char id[24], name[40]; int nch; ModChoice ch[MOD_MAX_CH]; } ModOption;
+typedef struct { char id[64], name[96], version[24], author[64], desc[256]; int icon; int nopt; ModOption opt[MOD_MAX_OPT]; } ModMeta;       /* icon: game sub icon 0..35, -1 = pick from the id */
 
 typedef struct {
     ModMeta meta;
     char path[300];
     int enabled;
+    int sel[MOD_MAX_OPT];        /* chosen choice of each option */
     int valid;
     char problem[120];
     int n_files, n_patches;

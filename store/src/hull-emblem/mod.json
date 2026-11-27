@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "hull-emblem",
+  "name": "Hull Emblem",
+  "version": "1.0.0",
+  "author": "Dizcat",
+  "description": "Puts an emblem of your choice on your submarine's hull instead of the win streak number: customize screen, periscope and other players' screens. Press X on the mod to pick the emblem and preview it. The game draws it in white shades.",
+  "game": {
+    "title_ids": [
+      "00040000000D7E00"
+    ]
+  },
+  "tags": [
+    "hull",
+    "emblem",
+    "decals"
+  ],
+  "icon": 3,
+  "options": [
+    {
+      "id": "emblem",
+      "name": "Emblem",
+      "choices": [
+        {
+          "id": "star",
+          "name": "Star"
+        },
+        {
+          "id": "rings",
+          "name": "Sonar rings"
+        },
+        {
+          "id": "submarine",
+          "name": "Submarine"
+        },
+        {
+          "id": "gear",
+          "name": "Gear"
+        },
+        {
+          "id": "moon",
+          "name": "Crescent moon"
+        },
+        {
+          "id": "bubbles",
+          "name": "Bubbles"
+        },
+        {
+          "id": "heart",
+          "name": "Heart"
+        },
+        {
+          "id": "bolt",
+          "name": "Lightning"
+        },
+        {
+          "id": "fish",
+          "name": "Fish"
+        },
+        {
+          "id": "anchor",
+          "name": "Anchor"
+        }
+      ]
+    }
+  ]
+}

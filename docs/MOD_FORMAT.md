@@ -33,7 +33,7 @@ At least one of `patches/` or `romfs/` is needed. Paths are relative, never abso
 * `id`: lowercase letters, digits and `-`, 2 to 48 characters, unique in the store.
 * `version`: `major.minor.patch`.
 * `game.title_ids`: must contain `00040000000D7E00` (the game's title id, the same for the update).
-* `preview.png` / `preview.tex` (optional for local mods, required for the store): 128x64 picture. `sdmod pack` converts the png into `preview.tex` (SDPV header + RGB565, Morton tiled), the app shows it next to the mod.
+* `preview.png` / `preview.t3x` (optional for local mods, required for the store): 128x64 picture. `sdmod pack` converts the png into `preview.t3x` (a tex3ds atlas, RGB565; needs devkitPro's tex3ds), the app shows it next to the mod.
 * `icon` (optional): 0 to 35, the game's submarine icon shown for the mod in the manager. Default: one derived from the id.
 * `requires` / `conflicts`: ids of other mods (used by the manager, informational for now).
 
@@ -81,3 +81,18 @@ section, so a mod never ships the scripts themselves:
 * `find` is the whole string, `occurrence` (default 0) counts the matches in that script, `with` must be printable ASCII and
   not longer than `find`. `optional` skips scripts that do not contain it; the patch fails if no script changed.
 * Example: the Hull Emblem mods (`tools/gen_emblem_mods.py`) point the hull number texture names at their own textures.
+
+## Options
+
+A mod can let the player choose between variants (the app shows them with `Y` on the mod, with a preview on a random submarine).
+
+```json
+"options": [ { "id": "emblem", "name": "Emblem", "choices": [ { "id": "star", "name": "Star" }, { "id": "gear", "name": "Gear" } ] } ]
+```
+
+* Up to 3 options of up to 12 choices. The first choice is the default.
+* The files of a choice live in `options/<option id>/<choice id>/romfs/...`; they are added to the overlay like `romfs/` files when
+  the choice is selected. `options/<option>/<choice>/thumb.png` (32x32, converted to `thumb.t3x` by `sdmod pack` / `build_store.py`)
+  is the picture shown in the chooser.
+* The selection is stored in `state.json` (`"opts": { "emblem": "gear" }`) and used by the next apply.
+* A mod with only options (no `romfs/`, no `patches/`) is valid, as long as every choice has files.

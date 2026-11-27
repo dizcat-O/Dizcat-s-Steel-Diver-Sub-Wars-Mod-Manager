@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.2.1",
-  "size": 1450944,
-  "sha256": "44fd000cfa188ae3371165adcd7ced52ef88eb446511106b69ac0b6dd226c477",
+  "version": "1.3.0",
+  "size": 1455040,
+  "sha256": "46e2269858ce1cfe074c3f531a6137562169145c6df8645d7aef9f27ccbb7272",
   "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager.cia",
-  "notes": "Faster store (previews cached), previews fixed, script patches need the amx folder."
+  "notes": "Hull Emblem is one mod with an emblem chooser (Y) and preview. Store previews fixed."
 }

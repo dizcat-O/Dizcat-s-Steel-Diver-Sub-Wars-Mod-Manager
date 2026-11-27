@@ -82,8 +82,18 @@ class Mod:
         tids = m.get("game", {}).get("title_ids", [TITLE_ID])
         if TITLE_ID not in tids:
             raise ModError(f"mod.json: game.title_ids must include {TITLE_ID}")
-        if not self.romfs_files() and not self.patch_files():
-            raise ModError("a mod needs romfs/ files or patches/*.json")
+        for o in m.get("options", []):
+            if not ID_RE.match(str(o.get("id", ""))) or not o.get("name") or not 1 <= len(o.get("choices", [])) <= 12:
+                raise ModError("mod.json: bad option (id, name, 1 to 12 choices)")
+            for c in o["choices"]:
+                if not ID_RE.match(str(c.get("id", ""))) or not c.get("name"):
+                    raise ModError("mod.json: bad choice (id, name)")
+                if not any(n.startswith(f"options/{o['id']}/{c['id']}/") for n in self.names):
+                    raise ModError(f"option {o['id']}/{c['id']} has no files")
+        if len(m.get("options", [])) > 3:
+            raise ModError("mod.json: at most 3 options")
+        if not self.romfs_files() and not self.patch_files() and not m.get("options"):
+            raise ModError("a mod needs romfs/ files, patches/*.json or options")
         for n in self.patch_files():
             try:
                 p = json.loads(self.read(n).decode("utf-8"))
@@ -103,10 +113,20 @@ class Mod:
                 warnings.append(f"long path: {n}")
         return warnings
 
-    def build(self, romfs_dirs, out_root):
-        """Write this mod's effect into out_root (a luma romfs overlay folder). Returns the list of files written."""
+    def build(self, romfs_dirs, out_root, choices=None):
+        """Write this mod's effect into out_root (a luma romfs overlay folder). Returns the list of files written.
+        choices: {option id: choice id}; the first choice of every option by default."""
         out_root = Path(out_root)
         written = []
+        for o in self.manifest.get("options", []):
+            pick = (choices or {}).get(o["id"], o["choices"][0]["id"])
+            prefix = f"options/{o['id']}/{pick}/romfs/"
+            for n in self.names:
+                if n.startswith(prefix):
+                    dst = out_root / n[len(prefix):]
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_bytes(self.read(n))
+                    written.append(n[len(prefix):])
         for n in self.romfs_files():
             rel = n[len("romfs/"):]
             dst = out_root / rel
@@ -126,9 +146,12 @@ def pack(folder, out_file):
         for p in sorted(folder.rglob("*")):
             if p.is_file():
                 rel = p.relative_to(folder).as_posix()
-                if rel == "preview.png":                      # the console reads preview.tex
+                if rel == "preview.png":                      # the console reads preview.t3x
                     from PIL import Image
-                    z.writestr("preview.tex", preview.png_to_tex(Image.open(p)))
+                    z.writestr("preview.t3x", preview.png_to_tex(Image.open(p)))
+                elif rel.startswith("options/") and rel.endswith("/thumb.png"):
+                    from PIL import Image
+                    z.writestr(rel[:-4] + ".t3x", preview.to_t3x(Image.open(p), "rgba8888"))
                 else:
                     z.write(p, rel)
     return Path(out_file)

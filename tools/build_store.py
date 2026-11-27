@@ -23,18 +23,23 @@ REPO_RAW = "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-
 
 
 def deterministic_pack(folder, out, tex=None):
-    """Zip with fixed timestamps so rebuilding an unchanged mod gives the same hash. preview.png becomes preview.tex."""
+    """Zip with fixed timestamps so rebuilding an unchanged mod gives the same hash. preview.png becomes preview.t3x."""
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(Path(folder).rglob("*")):
             if p.is_file():
                 if p.name == "preview.png" and p.parent == Path(folder):
+                    continue
+                if p.name == "thumb.png" and p.relative_to(folder).parts[0] == "options":
+                    info = zipfile.ZipInfo(p.relative_to(folder).with_suffix(".t3x").as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    z.writestr(info, preview.to_t3x(Image.open(p), "rgba8888"))
                     continue
                 info = zipfile.ZipInfo(p.relative_to(folder).as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16
                 z.writestr(info, p.read_bytes())
         if tex is not None:
-            info = zipfile.ZipInfo("preview.tex", date_time=(2026, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo("preview.t3x", date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, tex)
 
@@ -65,7 +70,7 @@ def main():
             deterministic_pack(src, out, tex)
             pdir = ROOT / "store" / "previews"
             pdir.mkdir(parents=True, exist_ok=True)
-            (pdir / f"{m['id']}.tex").write_bytes(tex)
+            (pdir / f"{m['id']}.t3x").write_bytes(tex)
             data = out.read_bytes()
             entries.append({
                 "id": m["id"], "name": m["name"], "version": m["version"], "author": m["author"],
@@ -73,7 +78,7 @@ def main():
                 **({"icon": m["icon"]} if isinstance(m.get("icon"), int) else {}),
                 "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                 "url": f"{REPO_RAW}/store/mods/{m['id']}.sdmod",
-                "preview": f"{REPO_RAW}/store/previews/{m['id']}.tex",
+                "preview": f"{REPO_RAW}/store/previews/{m['id']}.t3x",
             })
     if not a.check:
         index = {"schema": 1, "updated": datetime.date.today().isoformat(), "mods": entries}

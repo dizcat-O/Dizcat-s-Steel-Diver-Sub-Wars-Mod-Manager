@@ -55,7 +55,7 @@ static int g_tab_prev = -1, g_tab_dir = 1, g_detail_key = -1;
 static float g_tab_t = 1.0f, g_enter_t[NTABS];
 static float g_knob[256], g_press, g_detail_t, g_celebrate;
 
-enum { M_NONE = 0, M_CONFIRM, M_PROGRESS, M_MESSAGE };
+enum { M_NONE = 0, M_CONFIRM, M_PROGRESS, M_MESSAGE, M_OPTIONS };
 static struct {
     int kind; float t; int closing;
     char title[64], msg[400];
@@ -112,7 +112,7 @@ static void reload_mods(void) {
         ModSrc *s = modsrc_open(g_mods.items[i].path);
         if (!s) continue;
         uint8_t *b; size_t n;
-        if (s->read(s->ctx, "preview.tex", &b, &n) == 0) { gx_preview_load(&g_mod_prev[i], b, n); free(b); }
+        if (s->read(s->ctx, "preview.t3x", &b, &n) == 0) { gx_preview_load(&g_mod_prev[i], b, n); free(b); }
         modsrc_close(s);
     }
 }
@@ -173,6 +173,38 @@ static void rmtree(const char *path) {
 }
 
 static void render(void);
+
+/* ---- mod options: pick a choice and see it on a random submarine ---- */
+static int g_opt_mod, g_opt_o, g_opt_row, g_opt_sub;
+static GxPreview g_opt_thumb[MOD_MAX_CH];
+
+static void opt_free(void) { for (int i = 0; i < MOD_MAX_CH; i++) gx_preview_free(&g_opt_thumb[i]); }
+
+static void opt_load(int mi, int o) {
+    opt_free();
+    const ModItem *it = &g_mods.items[mi];
+    const ModOption *po = &it->meta.opt[o];
+    ModSrc *s = modsrc_open(it->path);
+    if (!s) return;
+    for (int c = 0; c < po->nch; c++) {
+        char name[200];
+        uint8_t *b; size_t n;
+        snprintf(name, sizeof name, "options/%s/%s/thumb.t3x", po->id, po->ch[c].id);
+        if (s->read(s->ctx, name, &b, &n) == 0) { gx_pic_load(&g_opt_thumb[c], b, n); free(b); }
+    }
+    modsrc_close(s);
+    g_opt_o = o;
+    g_opt_row = it->sel[o] >= 0 && it->sel[o] < po->nch ? it->sel[o] : 0;
+}
+
+static void open_options(int mi) {
+    const ModItem *it = &g_mods.items[mi];
+    snprintf(M.title, sizeof M.title, "%s", it->meta.name);
+    g_opt_mod = mi;
+    g_opt_sub = (int)(svcGetSystemTick() % 36);
+    opt_load(mi, 0);
+    M.kind = M_OPTIONS; M.t = 0; M.closing = 0;
+}
 
 /* ------------------------------------------------------------------ actions */
 
@@ -248,7 +280,7 @@ static void fetch_store(void) {
             render();
             uint8_t *pb; size_t pl;
             char perr[100], cpath[300];                         /* previews are cached on the SD card, keyed by the package hash */
-            snprintf(cpath, sizeof cpath, "%s/cache/%s_%.12s.tex", BASE, g_store.e[i].id, g_store.e[i].sha256);
+            snprintf(cpath, sizeof cpath, "%s/cache/%s_%.12s.t3x", BASE, g_store.e[i].id, g_store.e[i].sha256);
             if (fsu_read_file(cpath, &pb, &pl) == 0) { gx_preview_load(&g_store_prev[i], pb, pl); free(pb); continue; }
             if (net_get(g_store.e[i].preview, &pb, &pl, 40000, NULL, NULL, perr, sizeof perr) == 0) {
                 if (gx_preview_load(&g_store_prev[i], pb, pl) == 0) fsu_write_file(cpath, pb, pl);
@@ -461,7 +493,7 @@ static void update(float dt) {
     if (M.kind != M_NONE) {
         float target = M.closing ? 0.0f : 1.0f;
         M.t = approach(M.t, target, dt, 16.0f);
-        if (M.closing && M.t < 0.03f) { M.kind = M_NONE; M.closing = 0; }
+        if (M.closing && M.t < 0.03f) { if (M.kind == M_OPTIONS) opt_free(); M.kind = M_NONE; M.closing = 0; }
         if (M.kind == M_CONFIRM && !M.closing) {
             int yes = (kd & KEY_A) != 0, no = (kd & KEY_B) != 0;
             if (kd & KEY_TOUCH) {
@@ -472,6 +504,32 @@ static void update(float dt) {
             else if (no) M.closing = 1;
         } else if (M.kind == M_MESSAGE && !M.closing) {
             if ((kd & (KEY_A | KEY_B | KEY_START)) || (kd & KEY_TOUCH)) M.closing = 1;
+        } else if (M.kind == M_OPTIONS && !M.closing) {
+            ModItem *mi = &g_mods.items[g_opt_mod];
+            const ModOption *po = &mi->meta.opt[g_opt_o];
+            if ((kr & KEY_DOWN) && g_opt_row + 1 < po->nch) g_opt_row++;
+            if ((kr & KEY_UP) && g_opt_row > 0) g_opt_row--;
+            if ((kd & KEY_RIGHT) && g_opt_o + 1 < mi->meta.nopt) opt_load(g_opt_mod, g_opt_o + 1);
+            if ((kd & KEY_LEFT) && g_opt_o > 0) opt_load(g_opt_mod, g_opt_o - 1);
+            if (kd & KEY_Y) g_opt_sub = (g_opt_sub + 1 + (int)(svcGetSystemTick() % 34)) % 36;
+            int ok = (kd & KEY_A) != 0;
+            if (kd & KEY_TOUCH) {
+                int first = g_opt_row > 2 ? g_opt_row - 2 : 0;
+                if (first > po->nch - 6) first = po->nch > 6 ? po->nch - 6 : 0;
+                if (tp.px >= 24 && tp.px < 152 && tp.py >= 60 && tp.py < 60 + 6 * 22) {
+                    int r = first + (tp.py - 60) / 22;
+                    if (r < po->nch) { if (r == g_opt_row) ok = 1; g_opt_row = r; }
+                }
+                if (tp.px >= 160 && tp.px < 296 && tp.py >= 60 && tp.py < 172) g_opt_sub = (g_opt_sub + 1 + (int)(svcGetSystemTick() % 34)) % 36;
+                if (tp.py >= 164 && tp.px >= 170 && tp.px < 294) ok = 1;
+                if (tp.py >= 164 && tp.px >= 26 && tp.px < 150) M.closing = 1;
+            }
+            if (ok) {
+                if (mi->sel[g_opt_o] != g_opt_row && mi->enabled) g_dirty = 1;
+                mi->sel[g_opt_o] = g_opt_row;
+                M.closing = 1;
+                say(COL_GOOD, "%s: %s%s", po->name, po->ch[g_opt_row].name, mi->enabled ? ". Press START to apply." : ". Turn the mod on.");
+            } else if (kd & KEY_B) M.closing = 1;
         }
         return;
     }
@@ -485,7 +543,8 @@ static void update(float dt) {
     if ((kd & KEY_X) && g_tab == TAB_MODS && g_sel[TAB_MODS] < g_mods.n) {
         open_confirm("Remove mod", "Delete this mod's package from the SD card? (the overlay changes after the next apply)", A_REMOVE_MOD, g_sel[TAB_MODS]);
     }
-    if ((kd & (KEY_Y | KEY_START))) pend(PA_APPLY, 0, 0);
+    if ((kd & KEY_Y) && g_tab == TAB_MODS && g_sel[TAB_MODS] < g_mods.n && g_mods.items[g_sel[TAB_MODS]].valid && g_mods.items[g_sel[TAB_MODS]].meta.nopt) open_options(g_sel[TAB_MODS]);
+    else if ((kd & (KEY_Y | KEY_START))) pend(PA_APPLY, 0, 0);
     if (kd & KEY_B) request_quit();
 
     if (kd & KEY_TOUCH) { tc.down = 1; tc.drag = 0; tc.sx = tp.px; tc.sy = tc.ly = tp.py; g_vel = 0; }
@@ -570,8 +629,8 @@ static void draw_row_content(int tab, int i, float x, float y, float w, float h,
         float bob = selected ? sinf(t * 2.4f) * 1.5f : 0.0f;
         const GxPreview *pv = (tab == TAB_MODS ? (i < 64 ? &g_mod_prev[i] : NULL) : (i < 64 ? &g_store_prev[i] : NULL));
         if (pv && pv->ok) {
-            gx_rrect(x + 6, y + 2, 64, 30, 4, col_alpha(COL_EDGE, a));
-            gx_preview_draw(pv, x + 7, y + 3, 62, 28, dim ? a * 0.45f : a);
+            gx_rrect(x + 6, y + 2, 60, 30, 4, col_alpha(COL_EDGE, a));
+            gx_preview_draw(pv, x + 8, y + 3, 56, 28, dim ? a * 0.45f : a);
         } else {
             gx_rrect(x + 6, y + 5, 62, h - 10, 5, col_alpha(RGBA(14, 6, 32, 200), a));
             gx_img(SH_ICONS, IC_SUB(icon), x + 9, y + (h - 19) / 2 + bob, 56, 19, a, dim);
@@ -712,7 +771,9 @@ static void draw_hints(void) {
     static const char *mods[][2] = { { "A", "on / off" }, { "X", "remove" }, { "START", "apply" }, { "L R", "tabs" } };
     static const char *store[][2] = { { "A", "install" }, { "START", "apply" }, { "L R", "tabs" }, { "B", "quit" } };
     static const char *tools[][2] = { { "A", "run" }, { "L R", "tabs" }, { "B", "quit" } };
+    static const char *mods_opt[][2] = { { "A", "on / off" }, { "Y", "options" }, { "START", "apply" }, { "X", "remove" } };
     const char *(*h)[2] = g_tab == TAB_MODS ? mods : g_tab == TAB_STORE ? store : tools;
+    if (g_tab == TAB_MODS && g_sel[TAB_MODS] < g_mods.n && g_mods.items[g_sel[TAB_MODS]].valid && g_mods.items[g_sel[TAB_MODS]].meta.nopt) h = mods_opt;
     int n = g_tab == TAB_TOOLS ? 3 : 4;
     float w = 0;
     for (int i = 0; i < n; i++) hint_key(&w, 0, h[i][0], h[i][1], 0);
@@ -768,6 +829,11 @@ static void draw_top(void) {
         desc = m->valid ? m->meta.desc : "";
         if (m->valid) snprintf(extrabuf, sizeof extrabuf, "%d replacement file(s), %d patch file(s)   %s", m->n_files, m->n_patches, m->enabled ? "ENABLED" : "disabled");
         else { snprintf(extrabuf, sizeof extrabuf, "Problem: %s", m->problem); extracol = COL_BAD; }
+        if (m->valid && m->meta.nopt) {
+            const ModOption *po = &m->meta.opt[0];
+            snprintf(extrabuf, sizeof extrabuf, "Y: %s = %s   %s", po->name, po->ch[m->sel[0] >= 0 && m->sel[0] < po->nch ? m->sel[0] : 0].name, m->enabled ? "ENABLED" : "disabled");
+            extracol = COL_ACCENT;
+        }
         extra = extrabuf;
         thumb = icon_of(m->meta.id, m->meta.icon);
     } else if (g_tab == TAB_STORE && g_store_state == 1 && i < n) {
@@ -793,7 +859,7 @@ static void draw_top(void) {
     float de = ease_out_cubic(clampf(g_detail_t / 0.45f, 0, 1));
     draw_sonar(262, 30, 130, 64, t);
     if (topprev) {
-        gx_preview_draw(topprev, 264, 32, 126, 60, de);
+        gx_preview_draw(topprev, 267, 32, 120, 60, de);
         gx_rrect_outline(262, 30, 130, 64, 8, col_alpha(COL_ACCENT, 0.9f * de));
     } else if (thumb >= 0) {
         float sx = 277 + (1.0f - de) * 70.0f, sy = 44 + sinf(t * 1.6f) * 2.0f;
@@ -878,6 +944,30 @@ static void draw_modal(void) {
         gx_text(88, 172 + slide, 0.52f, RGBA(20, 6, 40, 255), TX_CENTER, "No (B)");
         gx_rrect(170, 164 + slide, 124, 34, 6, COL_ACCENT);
         gx_text(232, 172 + slide, 0.52f, RGBA(20, 6, 40, 255), TX_CENTER, "Yes (A)");
+    } else if (M.kind == M_OPTIONS) {
+        const ModItem *mi = &g_mods.items[g_opt_mod];
+        const ModOption *po = &mi->meta.opt[g_opt_o];
+        int first = g_opt_row > 2 ? g_opt_row - 2 : 0;
+        if (first > po->nch - 6) first = po->nch > 6 ? po->nch - 6 : 0;
+        gx_text_fit(26, py + 30, 126, 0.42f, COL_DIM, TX_LEFT, po->name);
+        for (int r = 0; r < 6 && first + r < po->nch; r++) {
+            int idx = first + r;
+            float ry = py + 38 + (float)r * 22;
+            if (idx == g_opt_row) gx_rrect(24, ry, 128, 20, 5, COL_ACCENT);
+            gx_text_fit(30, ry + 3, 108, 0.46f, idx == g_opt_row ? RGBA(20, 6, 40, 255) : COL_TEXT, TX_LEFT, po->ch[idx].name);
+            if (idx == mi->sel[g_opt_o]) gx_circle(143, ry + 10, 3, idx == g_opt_row ? RGBA(20, 6, 40, 255) : COL_GOOD);
+        }
+        gx_rrect(160, py + 38, 136, 118, 8, RGBA(14, 6, 32, 255));
+        float sx = 166, sy = py + 46;
+        gx_img(SH_ICONS, IC_SUB(g_opt_sub), sx, sy, 124, 43, 1.0f, false);
+        if (g_opt_row < MOD_MAX_CH) gx_preview_draw(&g_opt_thumb[g_opt_row], sx + 124 * 0.40f - 9, sy + 43 * 0.30f - 9, 18, 18, 1.0f);
+        gx_rect(170, py + 96, 116, 1, RGBA(255, 255, 255, 30));
+        if (g_opt_row < MOD_MAX_CH) gx_preview_draw(&g_opt_thumb[g_opt_row], 202, py + 102, 48, 48, 1.0f);
+        gx_text(228, py + 160, 0.38f, COL_DIM, TX_CENTER, "Y / tap: other submarine");
+        gx_rrect(26, 164 + slide, 124, 34, 6, RGBA(110, 88, 150, 255));
+        gx_text(88, 172 + slide, 0.52f, RGBA(20, 6, 40, 255), TX_CENTER, "Cancel (B)");
+        gx_rrect(170, 164 + slide, 124, 34, 6, COL_ACCENT);
+        gx_text(232, 172 + slide, 0.52f, RGBA(20, 6, 40, 255), TX_CENTER, "Choose (A)");
     } else if (M.kind == M_MESSAGE) {
         gx_rrect(96, 188 + slide, 128, 34, 6, COL_ACCENT);
         gx_text(160, 196 + slide, 0.52f, RGBA(20, 6, 40, 255), TX_CENTER, "OK (A)");

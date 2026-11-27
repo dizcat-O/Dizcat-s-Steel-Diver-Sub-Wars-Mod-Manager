@@ -206,31 +206,33 @@ void gx_img(int sheet, int idx, float x, float y, float w, float h, float alpha,
 
 /* ------------------------------------------------------------------ previews */
 
-int gx_preview_load(GxPreview *p, const uint8_t *d, size_t n) {
+int gx_pic_load(GxPreview *p, const uint8_t *d, size_t n) {
     p->ok = 0;
-    if (n != 12 + 128 * 64 * 2 || memcmp(d, "SDPV", 4) != 0) return -1;
-    if (d[4] != 128 || d[5] != 0 || d[6] != 64 || d[7] != 0) return -1;
-    if (!C3D_TexInit(&p->tex, 128, 64, GPU_RGB565)) return -2;
-    memcpy(p->tex.data, d + 12, 128 * 64 * 2);
-    GSPGPU_FlushDataCache(p->tex.data, 128 * 64 * 2);
-    C3D_TexSetFilter(&p->tex, GPU_LINEAR, GPU_LINEAR);
-    p->st.width = 128; p->st.height = 64;
-    p->st.left = 0.0f; p->st.top = 0.0f; p->st.right = 1.0f; p->st.bottom = 1.0f;
+    if (n < 16 || n > 60000) return -1;
+    p->sheet = C2D_SpriteSheetLoadFromMem(d, n);              /* the same loader as the app's own sprite sheets */
+    if (!p->sheet) return -2;
+    if (C2D_SpriteSheetCount(p->sheet) != 1) { C2D_SpriteSheetFree(p->sheet); return -3; }
+    p->img = C2D_SpriteSheetGetImage(p->sheet, 0);
     p->ok = 1;
     return 0;
 }
 
+int gx_preview_load(GxPreview *p, const uint8_t *d, size_t n) {
+    int rc = gx_pic_load(p, d, n);
+    if (rc == 0 && (p->img.subtex->width != 128 || p->img.subtex->height != 64)) { gx_preview_free(p); return -4; }
+    return rc;
+}
+
 void gx_preview_free(GxPreview *p) {
-    if (p->ok) C3D_TexDelete(&p->tex);
+    if (p->ok) C2D_SpriteSheetFree(p->sheet);
     p->ok = 0;
 }
 
 void gx_preview_draw(const GxPreview *p, float x, float y, float w, float h, float alpha) {
     if (!p->ok) return;
-    C2D_Image im = { (C3D_Tex *)&p->tex, &p->st };
     C2D_ImageTint tint;
     C2D_AlphaImageTint(&tint, clampf(alpha, 0, 1));
-    C2D_DrawImageAt(im, x, y, 0, &tint, w / 128.0f, h / 64.0f);
+    C2D_DrawImageAt(p->img, x, y, 0, &tint, w / (float)p->img.subtex->width, h / (float)p->img.subtex->height);
 }
 
 /* ------------------------------------------------------------------ background */

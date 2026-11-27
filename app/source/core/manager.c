@@ -76,6 +76,25 @@ int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
         for (size_t i = 0; i < tids->n; i++) if (!strcmp(json_str(tids->items[i], ""), TITLE_ID)) found = 1;
         if (!found) { seterr(err, errsz, "mod.json: game.title_ids must include %s", TITLE_ID); goto out; }
     }
+    const JVal *opts = json_get(j, "options");
+    if (opts && opts->t == J_ARR) {
+        if (opts->n > MOD_MAX_OPT) { seterr(err, errsz, "%s", "mod.json: at most 3 options"); goto out; }
+        for (size_t o = 0; o < opts->n; o++) {
+            ModOption *po = &m->opt[m->nopt];
+            const JVal *jo = opts->items[o], *chs = json_get(jo, "choices");
+            copy_field(po->id, sizeof po->id, jo, "id");
+            copy_field(po->name, sizeof po->name, jo, "name");
+            if (!id_ok(po->id) || !po->name[0] || !chs || chs->t != J_ARR || chs->n == 0 || chs->n > MOD_MAX_CH) { seterr(err, errsz, "%s", "mod.json: bad option (id, name, 1 to 12 choices)"); goto out; }
+            for (size_t c = 0; c < chs->n; c++) {
+                ModChoice *pc = &po->ch[po->nch];
+                copy_field(pc->id, sizeof pc->id, chs->items[c], "id");
+                copy_field(pc->name, sizeof pc->name, chs->items[c], "name");
+                if (!id_ok(pc->id) || !pc->name[0]) { seterr(err, errsz, "%s", "mod.json: bad choice (id, name)"); goto out; }
+                po->nch++;
+            }
+            m->nopt++;
+        }
+    }
     rc = 0;
 out:
     json_free(j);
@@ -209,9 +228,35 @@ int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz) {
 
 /* ------------------------------------------------------------------ build one mod */
 
-static int build_mod(ModSrc *s, const ModMeta *m, GameFs *g, const char *out_root, FileSet *written, char *err, size_t errsz) {
+static int copy_tree(ModSrc *s, const char *prefix, const char *owner, const char *out_root, FileSet *written, char *err, size_t errsz) {
+    char **names; int n, rc = 0;
+    s->list(s->ctx, prefix, &names, &n);
+    size_t pl = strlen(prefix);
+    for (int i = 0; i < n && rc == 0; i++) {
+        if (!safe_name(names[i])) { seterr(err, errsz, "unsafe path: %s", names[i]); rc = -1; break; }
+        const char *rel = names[i] + pl;
+        if (!rel[0]) continue;
+        uint8_t *b; size_t len;
+        char p[700];
+        snprintf(p, sizeof p, "%s/%s", out_root, rel);
+        if (s->read(s->ctx, names[i], &b, &len) != 0 || fsu_write_file(p, b, len) != 0) { seterr(err, errsz, "cannot write %s", rel); rc = -1; }
+        else { fs_set(written, rel, owner); }
+        if (rc == 0) free(b);
+    }
+    names_free(names, n);
+    return rc;
+}
+
+static int build_mod(ModSrc *s, const ModItem *it, GameFs *g, const char *out_root, FileSet *written, char *err, size_t errsz) {
+    const ModMeta *m = &it->meta;
     char **romfs, **patches;
     int nr, np, rc = 0;
+    for (int o = 0; o < m->nopt && rc == 0; o++) {          /* the files of the chosen choice of every option */
+        int k = it->sel[o] >= 0 && it->sel[o] < m->opt[o].nch ? it->sel[o] : 0;
+        char prefix[200];
+        snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", m->opt[o].id, m->opt[o].ch[k].id);
+        rc = copy_tree(s, prefix, m->id, out_root, written, err, errsz);
+    }
     s->list(s->ctx, "romfs/", &romfs, &nr);
     s->list(s->ctx, "patches/", &patches, &np);
     for (int i = 0; i < nr && rc == 0; i++) {
@@ -254,7 +299,20 @@ int mgr_save_state(const char *state_path, const ModList *l, const char *const *
     for (int i = 0; i < l->n; i++) {
         sb_addf(&b, "%s\n  {\"id\": ", i ? "," : "");
         sb_add_json_str(&b, l->items[i].meta.id);
-        sb_addf(&b, ", \"enabled\": %s}", l->items[i].enabled ? "true" : "false");
+        sb_addf(&b, ", \"enabled\": %s", l->items[i].enabled ? "true" : "false");
+        if (l->items[i].meta.nopt) {
+            sb_addf(&b, ", \"opts\": {");
+            for (int o = 0; o < l->items[i].meta.nopt; o++) {
+                const ModOption *po = &l->items[i].meta.opt[o];
+                int k = l->items[i].sel[o] >= 0 && l->items[i].sel[o] < po->nch ? l->items[i].sel[o] : 0;
+                if (o) sb_addf(&b, ", ");
+                sb_add_json_str(&b, po->id);
+                sb_addf(&b, ": ");
+                sb_add_json_str(&b, po->ch[k].id);
+            }
+            sb_addf(&b, "}");
+        }
+        sb_addf(&b, "}");
     }
     sb_addf(&b, "\n ],\n \"files\": {");
     for (int i = 0; i < nfiles; i++) {
@@ -357,6 +415,11 @@ int mgr_scan(const char *mods_dir, const char *state_path, ModList *out) {
             for (int i = 0; i < c.n; i++) {
                 if (!used[i] && !strcmp(found[i].meta.id, id)) {
                     found[i].enabled = json_bool(json_get(smods->items[k], "enabled"), 0) && found[i].valid;
+                    const JVal *so = json_get(smods->items[k], "opts");
+                    for (int o = 0; so && o < found[i].meta.nopt; o++) {
+                        const char *want = json_str(json_get(so, found[i].meta.opt[o].id), "");
+                        for (int c = 0; c < found[i].meta.opt[o].nch; c++) if (!strcmp(found[i].meta.opt[o].ch[c].id, want)) found[i].sel[o] = c;
+                    }
                     list_push(out, &found[i]);
                     used[i] = 1;
                     break;
@@ -405,7 +468,7 @@ int mgr_apply(const ModList *l, GameFs *g, const char *overlay_root, const char 
         if (cb) cb(ctx, it->meta.name, done, total);
         ModSrc *s = modsrc_open(it->path);
         if (!s) { seterr(err, errsz, "cannot open %s", it->path); rc = -1; break; }
-        rc = build_mod(s, &it->meta, g, overlay_root, &written, err, errsz);
+        rc = build_mod(s, it, g, overlay_root, &written, err, errsz);
         modsrc_close(s);
         done++;
     }

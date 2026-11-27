@@ -6,7 +6,7 @@ No server to run: the store is this GitHub repository.
 store/src/<id>/        the source of a mod (mod.json, patches/, romfs/ ...), reviewed through pull requests
 store/mods/<id>.sdmod  the packed mod, built by tools/build_store.py
 store/index.json       the index the 3DS app downloads
-store/previews/<id>.tex  128x64 picture of each mod (url in the `preview` field of the index)
+store/previews/<id>.t3x  128x64 picture of each mod (url in the `preview` field of the index)
 ```
 
 The app reads `https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/index.json`
