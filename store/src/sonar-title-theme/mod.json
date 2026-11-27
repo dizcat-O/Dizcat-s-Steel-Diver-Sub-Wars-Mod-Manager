@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "sonar-title-theme",
+  "name": "Sonar Title Theme",
+  "version": "1.0.0",
+  "author": "Dizcat",
+  "description": "A new title screen music: a 29 second synthwave loop in A minor with a sonar ping, written for this manager. Replaces the original title theme.",
+  "game": {
+    "title_ids": [
+      "00040000000D7E00"
+    ]
+  },
+  "tags": [
+    "music",
+    "title"
+  ],
+  "icon": 20
+}

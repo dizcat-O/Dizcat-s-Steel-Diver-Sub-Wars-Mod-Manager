@@ -9,7 +9,7 @@
 
 typedef struct {
     char id[64], name[96], version[24], author[64], desc[256], tags[96];
-    char url[300], sha256[72];
+    char url[300], sha256[72], preview[300];
     uint32_t size;
     int icon;                /* -1 = pick from the id */
 } StoreEntry;

@@ -204,6 +204,35 @@ void gx_img(int sheet, int idx, float x, float y, float w, float h, float alpha,
     C2D_DrawImageAt(im, x, y, 0, &tint, w / (float)im.subtex->width, h / (float)im.subtex->height);
 }
 
+/* ------------------------------------------------------------------ previews */
+
+int gx_preview_load(GxPreview *p, const uint8_t *d, size_t n) {
+    p->ok = 0;
+    if (n != 12 + 128 * 64 * 2 || memcmp(d, "SDPV", 4) != 0) return -1;
+    if (d[4] != 128 || d[5] != 0 || d[6] != 64 || d[7] != 0) return -1;
+    if (!C3D_TexInit(&p->tex, 128, 64, GPU_RGB565)) return -2;
+    memcpy(p->tex.data, d + 12, 128 * 64 * 2);
+    GSPGPU_FlushDataCache(p->tex.data, 128 * 64 * 2);
+    C3D_TexSetFilter(&p->tex, GPU_LINEAR, GPU_LINEAR);
+    p->st.width = 128; p->st.height = 64;
+    p->st.left = 0.0f; p->st.top = 1.0f; p->st.right = 1.0f; p->st.bottom = 0.0f;
+    p->ok = 1;
+    return 0;
+}
+
+void gx_preview_free(GxPreview *p) {
+    if (p->ok) C3D_TexDelete(&p->tex);
+    p->ok = 0;
+}
+
+void gx_preview_draw(const GxPreview *p, float x, float y, float w, float h, float alpha) {
+    if (!p->ok) return;
+    C2D_Image im = { (C3D_Tex *)&p->tex, &p->st };
+    C2D_ImageTint tint;
+    C2D_AlphaImageTint(&tint, clampf(alpha, 0, 1));
+    C2D_DrawImageAt(im, x, y, 0, &tint, w / 128.0f, h / 64.0f);
+}
+
 /* ------------------------------------------------------------------ background */
 
 #define NBUB 26

@@ -37,6 +37,7 @@ static const char *const TOOL_HINTS[NTOOLS] = {
 /* ------------------------------------------------------------------ state */
 
 static ModList g_mods;
+static GxPreview g_mod_prev[64], g_store_prev[64];
 static StoreList g_store;
 static int g_store_state;                 /* 0 not loaded, 1 loaded, 2 failed */
 static char g_store_err[160];
@@ -101,6 +102,15 @@ static int find_mod(const char *id) {
 static void reload_mods(void) {
     mgr_free(&g_mods);
     mgr_scan(MODS_DIR, STATE, &g_mods);
+    for (int i = 0; i < 64; i++) gx_preview_free(&g_mod_prev[i]);
+    for (int i = 0; i < g_mods.n && i < 64; i++) {
+        if (!g_mods.items[i].valid) continue;
+        ModSrc *s = modsrc_open(g_mods.items[i].path);
+        if (!s) continue;
+        uint8_t *b; size_t n;
+        if (s->read(s->ctx, "preview.tex", &b, &n) == 0) { gx_preview_load(&g_mod_prev[i], b, n); free(b); }
+        modsrc_close(s);
+    }
 }
 
 /* every mod gets one of the game's 36 submarine icons: the one it asks for, or one derived from its id */
@@ -226,6 +236,16 @@ static void fetch_store(void) {
     } else {
         g_store_state = 1;
         g_sel[TAB_STORE] = 0;
+        for (int i = 0; i < 64; i++) gx_preview_free(&g_store_prev[i]);
+        for (int i = 0; i < g_store.n && i < 64; i++) {        /* the small pictures, one by one */
+            if (!g_store.e[i].preview[0]) continue;
+            snprintf(M.detail, sizeof M.detail, "%s", g_store.e[i].name);
+            M.frac = (float)i / (float)g_store.n;
+            render();
+            uint8_t *pb; size_t pl;
+            char perr[100];
+            if (net_get(g_store.e[i].preview, &pb, &pl, 40000, NULL, NULL, perr, sizeof perr) == 0) { gx_preview_load(&g_store_prev[i], pb, pl); free(pb); }
+        }
         close_progress();
         say(COL_GOOD, "%d mod(s) in the store", g_store.n);
     }
@@ -500,9 +520,15 @@ static void draw_row_content(int tab, int i, float x, float y, float w, float h,
             icon = icon_of(e->id, e->icon); name = e->name; author = e->author; version = e->version;
         }
         float bob = selected ? sinf(t * 2.4f) * 1.5f : 0.0f;
-        gx_rrect(x + 6, y + 5, 62, h - 10, 5, col_alpha(RGBA(14, 6, 32, 200), a));
-        gx_img(SH_ICONS, IC_SUB(icon), x + 9, y + (h - 19) / 2 + bob, 56, 19, a, dim);
-        if (selected && !dim) stern_bubbles(x + 9, 56, y + (h - 19) / 2 + bob, 19, t, a * 0.8f, i);
+        const GxPreview *pv = (tab == TAB_MODS ? (i < 64 ? &g_mod_prev[i] : NULL) : (i < 64 ? &g_store_prev[i] : NULL));
+        if (pv && pv->ok) {
+            gx_rrect(x + 6, y + 2, 64, 30, 4, col_alpha(COL_EDGE, a));
+            gx_preview_draw(pv, x + 7, y + 3, 62, 28, dim ? a * 0.45f : a);
+        } else {
+            gx_rrect(x + 6, y + 5, 62, h - 10, 5, col_alpha(RGBA(14, 6, 32, 200), a));
+            gx_img(SH_ICONS, IC_SUB(icon), x + 9, y + (h - 19) / 2 + bob, 56, 19, a, dim);
+            if (selected && !dim) stern_bubbles(x + 9, 56, y + (h - 19) / 2 + bob, 19, t, a * 0.8f, i);
+        }
         snprintf(sub, sizeof sub, "v%s  by %s", version, author);
         if (tab == TAB_MODS) {
             const ModItem *m = &g_mods.items[i];
@@ -683,6 +709,9 @@ static void draw_top(void) {
     char metabuf[160] = "", extrabuf[200] = "", descbuf[420] = "";
     u32 extracol = COL_DIM;
     int thumb = -1;
+    const GxPreview *topprev = NULL;
+    if (g_tab == TAB_MODS && i < n && i < 64 && g_mod_prev[i].ok) topprev = &g_mod_prev[i];
+    if (g_tab == TAB_STORE && g_store_state == 1 && i < n && i < 64 && g_store_prev[i].ok) topprev = &g_store_prev[i];
     if (g_tab == TAB_MODS && i < n) {
         const ModItem *m = &g_mods.items[i];
         title = m->meta.name;
@@ -715,7 +744,10 @@ static void draw_top(void) {
     gx_img(SH_ICONS, IC_LOGO, 8, 30 + sinf(t * 1.1f) * 1.5f, 150, 63, 1.0f, false);
     float de = ease_out_cubic(clampf(g_detail_t / 0.45f, 0, 1));
     draw_sonar(262, 30, 130, 64, t);
-    if (thumb >= 0) {
+    if (topprev) {
+        gx_preview_draw(topprev, 264, 32, 126, 60, de);
+        gx_rrect_outline(262, 30, 130, 64, 8, col_alpha(COL_ACCENT, 0.9f * de));
+    } else if (thumb >= 0) {
         float sx = 277 + (1.0f - de) * 70.0f, sy = 44 + sinf(t * 1.6f) * 2.0f;
         gx_img(SH_ICONS, IC_SUB(thumb), sx, sy, 100, 34, de, false);
         stern_bubbles(sx, 100, sy, 34, t, de, 9);

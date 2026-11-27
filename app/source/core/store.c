@@ -31,6 +31,8 @@ int store_parse(const char *json, size_t len, StoreList *out, char *err, size_t 
         cp(e->desc, sizeof e->desc, m, "description");
         cp(e->url, sizeof e->url, m, "url");
         cp(e->sha256, sizeof e->sha256, m, "sha256");
+        cp(e->preview, sizeof e->preview, m, "preview");
+        if (strncmp(e->preview, "https://", 8) != 0) e->preview[0] = 0;
         const JVal *sz = json_get(m, "size");
         e->size = (sz && sz->t == J_NUM && sz->num > 0) ? (uint32_t)sz->num : 0;
         const JVal *ic = json_get(m, "icon");

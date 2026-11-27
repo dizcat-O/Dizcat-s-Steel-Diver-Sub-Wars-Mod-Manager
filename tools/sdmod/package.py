@@ -121,8 +121,14 @@ class Mod:
 def pack(folder, out_file):
     folder = Path(folder)
     Mod(folder).validate()
+    from . import preview
     with zipfile.ZipFile(out_file, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(folder.rglob("*")):
             if p.is_file():
-                z.write(p, p.relative_to(folder).as_posix())
+                rel = p.relative_to(folder).as_posix()
+                if rel == "preview.png":                      # the console reads preview.tex
+                    from PIL import Image
+                    z.writestr("preview.tex", preview.png_to_tex(Image.open(p)))
+                else:
+                    z.write(p, rel)
     return Path(out_file)

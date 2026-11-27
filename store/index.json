@@ -3,32 +3,36 @@
   "updated": "2026-11-27",
   "mods": [
     {
-      "id": "dizcat-sub-name",
-      "name": "Dizcat Sub (rename example)",
+      "id": "purple-fleet-decals",
+      "name": "Purple Fleet Decals",
       "version": "1.0.0",
       "author": "Dizcat",
-      "description": "Renames the first submarine (Garfish) to \"Dizcat Sub\" in every language. The smallest possible mod: a text patch.",
+      "description": "Six new decals for your submarine: star, sonar rings, submarine, gear, crescent moon and bubbles. They take the place of six of the stock decals (01, 02, 03, 07, 17, 19) in the paint screen.",
       "tags": [
-        "example",
-        "text"
+        "paint",
+        "decals"
       ],
-      "size": 586,
-      "sha256": "64499bd6ae992a547e025599b0328215686940ce0f5cf494643104e88b5d1957",
-      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/dizcat-sub-name.sdmod"
+      "icon": 11,
+      "size": 5016,
+      "sha256": "e52c625780f956cf6c79b5482fb4ded76f5c8fac8849370e070e93136b8aeb70",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/purple-fleet-decals.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/purple-fleet-decals.tex"
     },
     {
-      "id": "turbo-garfish",
-      "name": "Turbo Garfish (stats example)",
+      "id": "sonar-title-theme",
+      "name": "Sonar Title Theme",
       "version": "1.0.0",
       "author": "Dizcat",
-      "description": "Maxes the stats of the Garfish: turn rate, both speeds and dive rate at 10, 15 torpedoes. A stats patch on pscope_ply01_stats.",
+      "description": "A new title screen music: a 29 second synthwave loop in A minor with a sonar ping, written for this manager. Replaces the original title theme.",
       "tags": [
-        "example",
-        "stats"
+        "music",
+        "title"
       ],
-      "size": 603,
-      "sha256": "511d40f8e2a3879d0de750df50738ad37a60625a7079607816fedebf56655d21",
-      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/turbo-garfish.sdmod"
+      "icon": 20,
+      "size": 932259,
+      "sha256": "303975b61dde2c32fa294c1d74f8c0560fc1232d43233e131ddcbd2a903d55dd",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/sonar-title-theme.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/sonar-title-theme.tex"
     }
   ]
 }

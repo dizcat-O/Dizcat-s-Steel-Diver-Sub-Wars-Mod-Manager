@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "purple-fleet-decals",
+  "name": "Purple Fleet Decals",
+  "version": "1.0.0",
+  "author": "Dizcat",
+  "description": "Six new decals for your submarine: star, sonar rings, submarine, gear, crescent moon and bubbles. They take the place of six of the stock decals (01, 02, 03, 07, 17, 19) in the paint screen.",
+  "game": {
+    "title_ids": [
+      "00040000000D7E00"
+    ]
+  },
+  "tags": [
+    "paint",
+    "decals"
+  ],
+  "icon": 11
+}
