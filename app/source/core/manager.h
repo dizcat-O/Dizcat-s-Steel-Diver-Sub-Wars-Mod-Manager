@@ -32,7 +32,7 @@ GameFs *gamefs_open_dirs(const char *const *roots, int nroots);
 void gamefs_close(GameFs *g);
 
 /* ---- mods ---- */
-typedef struct { char id[64], name[96], version[24], author[64], desc[256]; } ModMeta;
+typedef struct { char id[64], name[96], version[24], author[64], desc[256]; int icon; } ModMeta;       /* icon: game sub icon 0..35, -1 = pick from the id */
 
 typedef struct {
     ModMeta meta;

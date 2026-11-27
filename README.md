@@ -73,9 +73,18 @@ To publish a mod, add its folder to `store/src/<id>/` in a pull request. `python
 
 1. [devkitPro](https://github.com/devkitPro/installer/releases) with the Nintendo 3DS components, then in its MSYS2 shell:
    `pacman -S 3ds-curl 3ds-mbedtls 3ds-zlib`.
-2. `python app/gen_assets.py` (icon, banner, jingle; needs Pillow) and the official `makerom` / `bannertool` in `tools/bin/`
-   (see `scripts/fetch_tools.ps1`).
+2. `python app/gen_assets.py` (icon, banner, jingle; needs Pillow), `python tools/gen_sprites.py --placeholder` (sprite sheets)
+   and the official `makerom` / `bannertool` in `tools/bin/` (see `scripts/fetch_tools.ps1`).
 3. `powershell -ExecutionPolicy Bypass -File app/build.ps1` builds `app/SDSW-Mod-Manager.cia` (`... all` for the `.3dsx`).
+
+**Art.** The released look uses pictures from the game (logo, submarine icons, crew faces, backgrounds) recolored purple, and the
+game's own Home icon and banner restyled. Those belong to their owners, so they are not in this repository: a clone builds with
+generated placeholder art. If you own the game, extract its textures and run `python tools/gen_sprites.py --ui <UI textures>` and
+`python tools/gen_banner.py --exefs <folder with the game's banner.bin and icon.bin>`.
+
+**Game files.** The app reads the patches' source files from the installed game. If the console refuses that (the screen then shows
+the error codes), copy them once from a PC: `python tools/sdmod.py gamedata --romfs <update romfs> --romfs <base romfs> --sd H:\`
+puts `text`, `bxml` and `worlds` (6 MB) in `3ds/SDSWModManager/game`, which the app uses automatically (indicator `READY*`).
 
 `app/romfs/cacert.pem` is the Mozilla CA bundle from curl.se (SHA-256 `427c0642...8497285`).
 

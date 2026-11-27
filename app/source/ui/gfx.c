@@ -2,10 +2,13 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "icons_t3x.h"
+#include "bg_t3x.h"
 
 static C3D_RenderTarget *s_top, *s_bot;
 static C2D_Font s_font;
 static C2D_TextBuf s_buf;
+static C2D_SpriteSheet s_sheet[SH_COUNT];
 static u64 s_last_tick, s_start_tick;
 static float s_dt = 1.0f / 60.0f;
 static double s_time;
@@ -22,11 +25,14 @@ bool gx_init(void) {
     s_bot = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     s_font = C2D_FontLoadSystem(CFG_REGION_USA);
     s_buf = C2D_TextBufNew(TEXT_BUF_GLYPHS);
+    s_sheet[SH_ICONS] = C2D_SpriteSheetLoadFromMem(icons_t3x, icons_t3x_size);
+    s_sheet[SH_BG] = C2D_SpriteSheetLoadFromMem(bg_t3x, bg_t3x_size);
     s_start_tick = s_last_tick = svcGetSystemTick();
     return s_top && s_bot && s_buf;
 }
 
 void gx_exit(void) {
+    for (int i = 0; i < SH_COUNT; i++) if (s_sheet[i]) C2D_SpriteSheetFree(s_sheet[i]);
     if (s_buf) C2D_TextBufDelete(s_buf);
     if (s_font) C2D_FontFree(s_font);
     C2D_Fini();
@@ -176,6 +182,28 @@ void gx_text_fit(float x, float y, float maxw, float scale, u32 c, int align, co
     C2D_DrawText(&t, fl, x, y + (scale - sx) * 8.0f, 0, sx, sx, c);
 }
 
+/* ------------------------------------------------------------------ game art */
+
+void gx_img_size(int sheet, int idx, float *w, float *h) {
+    *w = *h = 0;
+    if (sheet < 0 || sheet >= SH_COUNT || !s_sheet[sheet]) return;
+    if (idx < 0 || (size_t)idx >= C2D_SpriteSheetCount(s_sheet[sheet])) return;
+    C2D_Image im = C2D_SpriteSheetGetImage(s_sheet[sheet], (size_t)idx);
+    *w = im.subtex->width;
+    *h = im.subtex->height;
+}
+
+void gx_img(int sheet, int idx, float x, float y, float w, float h, float alpha, bool dim) {
+    if (sheet < 0 || sheet >= SH_COUNT || !s_sheet[sheet]) return;
+    if (idx < 0 || (size_t)idx >= C2D_SpriteSheetCount(s_sheet[sheet])) return;
+    C2D_Image im = C2D_SpriteSheetGetImage(s_sheet[sheet], (size_t)idx);
+    C2D_ImageTint tint;
+    u8 a8 = (u8)(clampf(alpha, 0, 1) * 255.0f);
+    if (dim) C2D_PlainImageTint(&tint, C2D_Color32(5, 24, 38, a8), 0.62f);
+    else C2D_AlphaImageTint(&tint, clampf(alpha, 0, 1));
+    C2D_DrawImageAt(im, x, y, 0, &tint, w / (float)im.subtex->width, h / (float)im.subtex->height);
+}
+
 /* ------------------------------------------------------------------ background */
 
 #define NBUB 26
@@ -207,7 +235,14 @@ void gx_bg_update(float dt) {
 
 void gx_bg_draw(int w, int h, float parallax) {
     double t = s_time;
-    gx_grad_v(0, 0, (float)w, (float)h, COL_BG1, COL_BG0);
+    if (w >= 400) {      /* top screen: the game's world map, slowly drifting */
+        float ox = -10.0f + 10.0f * sinf((float)t * 0.12f);
+        gx_img(SH_BG, BG_MAP, ox, 0, 420, 240, 1.0f, false);
+        gx_grad_v(0, 0, (float)w, (float)h, RGBA(20, 3, 30, 150), RGBA(13, 2, 18, 225));
+    } else {             /* bottom screen: riveted steel plate */
+        gx_img(SH_BG, BG_METAL, 0, 0, 320, 240, 1.0f, false);
+        gx_grad_v(0, 0, (float)w, (float)h, RGBA(28, 4, 44, 170), RGBA(16, 2, 22, 225));
+    }
     /* slow light shafts */
     for (int i = 0; i < 3; i++) {
         float cx = (float)(w * (0.2 + 0.3 * i)) + (float)sin(t * 0.25 + i * 2.1) * 26.0f - parallax * 0.2f;

@@ -24,6 +24,7 @@ At least one of `patches/` or `romfs/` is needed. Paths are relative, never abso
   "description": "Maxes the stats of the Garfish.",
   "game": { "title_ids": ["00040000000D7E00"] },
   "tags": ["stats"],
+  "icon": 3,
   "requires": [],
   "conflicts": []
 }
@@ -32,6 +33,7 @@ At least one of `patches/` or `romfs/` is needed. Paths are relative, never abso
 * `id`: lowercase letters, digits and `-`, 2 to 48 characters, unique in the store.
 * `version`: `major.minor.patch`.
 * `game.title_ids`: must contain `00040000000D7E00` (the game's title id, the same for the update).
+* `icon` (optional): 0 to 35, the game's submarine icon shown for the mod in the manager. Default: one derived from the id.
 * `requires` / `conflicts`: ids of other mods (used by the manager, informational for now).
 
 ## Patches

@@ -15,7 +15,7 @@ include $(DEVKITARM)/3ds_rules
 TARGET		:=	SDSW-Mod-Manager
 BUILD		:=	build
 SOURCES		:=	source source/core source/ui source/device
-DATA		:=
+DATA		:=	data
 INCLUDES	:=	source source/ui source/core
 ROMFS		:=	romfs
 

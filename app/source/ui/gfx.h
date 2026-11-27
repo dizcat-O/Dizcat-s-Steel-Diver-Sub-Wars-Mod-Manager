@@ -6,6 +6,7 @@
 #include <citro2d.h>
 #include <math.h>
 #include <stdbool.h>
+#include "art.h"
 
 #define SCR_TW 400
 #define SCR_BW 320
@@ -71,6 +72,10 @@ void gx_text(float x, float y, float scale, u32 c, int align, const char *s);
 void gx_textf(float x, float y, float scale, u32 c, int align, const char *fmt, ...);
 void gx_text_fit(float x, float y, float maxw, float scale, u32 c, int align, const char *s);
 float gx_text_w(const char *s, float scale);
+
+/* ---- game art (sprite sheets, see art.h) ---- */
+void gx_img(int sheet, int idx, float x, float y, float w, float h, float alpha, bool dim);
+void gx_img_size(int sheet, int idx, float *w, float *h);
 
 /* ---- background ---- */
 void gx_bg_update(float dt);

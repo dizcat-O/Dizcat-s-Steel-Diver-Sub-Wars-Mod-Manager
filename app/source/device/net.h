@@ -15,6 +15,8 @@ int net_get(const char *url, uint8_t **buf, size_t *len, size_t max_len, NetProg
 
 /* mounts the romfs of the update and of the base game; NULL when the game is not installed on the SD card */
 GameFs *game_open(void);
+int game_source(void);                          /* 0 none, 1 mounted from the installed titles, 2 SD folder 3ds/SDSWModManager/game */
+const char *game_status(void);                  /* one line for the screen: what worked, error codes otherwise */
 void game_close(GameFs *g);
 
 #endif

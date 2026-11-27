@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../core/fsutil.h"
+#define GAME_DIR "sdmc:/3ds/SDSWModManager/game"
 
 static u32 *s_soc;
 static int s_net_ok;
@@ -97,17 +99,35 @@ int net_get(const char *url, uint8_t **buf, size_t *len, size_t max_len, NetProg
 
 /* ------------------------------------------------------------------ the game's romfs */
 
-static int s_mounted_u, s_mounted_b;
+static int s_mounted_u, s_mounted_b, s_source;
+static char s_status[200] = "";
+
+int game_source(void) { return s_source; }
+const char *game_status(void) { return s_status; }
 
 GameFs *game_open(void) {
     const char *roots[2];
     int n = 0;
-    s_mounted_u = R_SUCCEEDED(romfsMountFromTitle(0x0004000E000D7E00ULL, MEDIATYPE_SD, "swu"));
+    Result ru = romfsMountFromTitle(0x0004000E000D7E00ULL, MEDIATYPE_SD, "swu");
+    s_mounted_u = R_SUCCEEDED(ru);
     if (s_mounted_u) roots[n++] = "swu:";
-    s_mounted_b = R_SUCCEEDED(romfsMountFromTitle(0x00040000000D7E00ULL, MEDIATYPE_SD, "swb"));
+    Result rb = romfsMountFromTitle(0x00040000000D7E00ULL, MEDIATYPE_SD, "swb");
+    s_mounted_b = R_SUCCEEDED(rb);
     if (s_mounted_b) roots[n++] = "swb:";
-    if (!n) return NULL;
-    return gamefs_open_dirs(roots, n);
+    if (n) {
+        s_source = 1;
+        snprintf(s_status, sizeof s_status, "Game files read from the installed game (update %s, base %s).", s_mounted_u ? "ok" : "none", s_mounted_b ? "ok" : "none");
+        return gamefs_open_dirs(roots, n);
+    }
+    if (fsu_is_dir(GAME_DIR)) {
+        s_source = 2;
+        roots[0] = GAME_DIR;
+        snprintf(s_status, sizeof s_status, "Game files read from the SD folder (romfs mount failed: update 0x%08lX, base 0x%08lX).", (unsigned long)ru, (unsigned long)rb);
+        return gamefs_open_dirs(roots, 1);
+    }
+    s_source = 0;
+    snprintf(s_status, sizeof s_status, "Cannot read the game: romfs mount failed (update 0x%08lX, base 0x%08lX) and there is no folder 3ds/SDSWModManager/game on the SD card.", (unsigned long)ru, (unsigned long)rb);
+    return NULL;
 }
 
 void game_close(GameFs *g) {

@@ -55,6 +55,7 @@ def main():
             entries.append({
                 "id": m["id"], "name": m["name"], "version": m["version"], "author": m["author"],
                 "description": m["description"], "tags": m.get("tags", []),
+                **({"icon": m["icon"]} if isinstance(m.get("icon"), int) else {}),
                 "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                 "url": f"{REPO_RAW}/store/mods/{m['id']}.sdmod",
             })

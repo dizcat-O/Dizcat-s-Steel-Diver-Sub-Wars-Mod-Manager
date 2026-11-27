@@ -95,6 +95,25 @@ def cmd_install(a):
     print(f"installed {len(mods)} mod(s), {len(owner)} files -> {target}")
 
 
+def cmd_gamedata(a):
+    """Copy the data files patches work on (merged: update over base) to <sd>/3ds/SDSWModManager/game."""
+    out = Path(a.sd) / "3ds" / "SDSWModManager" / "game"
+    folders = a.folders or ["text", "bxml", "worlds"]
+    seen = {}
+    for root in a.romfs:                                  # earlier roots win (update first)
+        for folder in folders:
+            for p in sorted((Path(root) / folder).rglob("*")):
+                if p.is_file():
+                    seen.setdefault(p.relative_to(root).as_posix(), p)
+    total = 0
+    for rel, src in seen.items():
+        dst = out / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        total += src.stat().st_size
+    print(f"copied {len(seen)} files ({total / 1e6:.1f} MB) to {out}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="sdmod", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -103,6 +122,8 @@ def main(argv=None):
     p = sub.add_parser("pack"); p.add_argument("folder"); p.add_argument("-o", "--out", required=True); p.set_defaults(fn=cmd_pack)
     p = sub.add_parser("build"); p.add_argument("mods", nargs="+"); p.add_argument("--romfs", action="append", required=True)
     p.add_argument("-o", "--out", required=True); p.set_defaults(fn=cmd_build)
+    p = sub.add_parser("gamedata"); p.add_argument("--romfs", action="append", required=True); p.add_argument("--sd", required=True)
+    p.add_argument("--folders", nargs="*"); p.set_defaults(fn=cmd_gamedata)
     p = sub.add_parser("install"); p.add_argument("mods", nargs="+"); p.add_argument("--romfs", action="append", required=True)
     p.add_argument("--sd", required=True); p.set_defaults(fn=cmd_install)
     a = ap.parse_args(argv)

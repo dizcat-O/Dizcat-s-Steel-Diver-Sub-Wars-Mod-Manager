@@ -57,6 +57,8 @@ int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
     const JVal *schema = json_get(j, "schema");
     if (!schema || schema->t != J_NUM || (int)schema->num != 1) { seterr(err, errsz, "%s", "mod.json: schema must be 1"); goto out; }
     memset(m, 0, sizeof *m);
+    const JVal *ic = json_get(j, "icon");
+    m->icon = (ic && ic->t == J_NUM && ic->num >= 0 && ic->num < 36) ? (int)ic->num : -1;
     copy_field(m->id, sizeof m->id, j, "id");
     copy_field(m->name, sizeof m->name, j, "name");
     copy_field(m->version, sizeof m->version, j, "version");

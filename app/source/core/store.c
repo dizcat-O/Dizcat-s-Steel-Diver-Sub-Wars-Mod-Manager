@@ -33,6 +33,8 @@ int store_parse(const char *json, size_t len, StoreList *out, char *err, size_t 
         cp(e->sha256, sizeof e->sha256, m, "sha256");
         const JVal *sz = json_get(m, "size");
         e->size = (sz && sz->t == J_NUM && sz->num > 0) ? (uint32_t)sz->num : 0;
+        const JVal *ic = json_get(m, "icon");
+        e->icon = (ic && ic->t == J_NUM && ic->num >= 0 && ic->num < 36) ? (int)ic->num : -1;
         const JVal *tags = json_get(m, "tags");
         if (tags && tags->t == J_ARR) {
             for (size_t t = 0; t < tags->n; t++) {

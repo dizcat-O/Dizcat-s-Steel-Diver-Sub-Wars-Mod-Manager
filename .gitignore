@@ -12,3 +12,7 @@ app/*.smdh
 app/*.cia
 app/*.map
 app/assets/banner.bnr
+app/data/
+app/_sprites/
+app/assets/icon.png
+app/assets/banner.png
