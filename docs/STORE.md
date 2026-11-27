@@ -1,12 +1,15 @@
-# Community store (design)
+# Community store
 
-No server to run: the store is a GitHub repository.
+No server to run: the store is this GitHub repository.
 
 ```text
-store/index.json                 the index the manager downloads
-mods/<id>/mod.json + files       the source of each mod (reviewed through pull requests)
-releases                         the built .sdmod files (one release asset per mod version)
+store/src/<id>/        the source of a mod (mod.json, patches/, romfs/ ...), reviewed through pull requests
+store/mods/<id>.sdmod  the packed mod, built by tools/build_store.py
+store/index.json       the index the 3DS app downloads
 ```
+
+The app reads `https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/index.json`
+and downloads each package from the `url` of its entry.
 
 ## index.json
 
@@ -22,26 +25,31 @@ releases                         the built .sdmod files (one release asset per m
       "author": "Dizcat",
       "description": "Maxes the stats of the Garfish.",
       "tags": ["stats"],
-      "size": 812,
-      "sha256": "...",
-      "url": "https://github.com/<owner>/<repo>/releases/download/turbo-garfish-1.0.0/turbo-garfish.sdmod",
-      "preview": "https://raw.githubusercontent.com/<owner>/<repo>/main/mods/turbo-garfish/preview.png"
+      "size": 603,
+      "sha256": "511d40f8e2a3879d0de750df50738ad37a60625a7079607816fedebf56655d21",
+      "url": "https://raw.githubusercontent.com/<owner>/<repo>/main/store/mods/turbo-garfish.sdmod"
     }
   ]
 }
 ```
 
-The manager checks `sha256` after downloading and validates the package before installing. A CI job in the store
-repository rebuilds `index.json` from the submitted mods and runs `sdmod validate` on every pull request, so a mod that
-does not match the game's data never reaches the index.
+`tools/build_store.py` writes it; nobody edits it by hand. The app skips entries that are malformed (missing field,
+non-HTTPS URL, SHA-256 that is not 64 hex digits).
+
+## What the app checks
+
+1. The index is downloaded over HTTPS with certificate verification (Mozilla CA bundle shipped in the app).
+2. A package must have exactly the published `size` and `sha256`, otherwise it is discarded.
+3. The package must pass the same validation as any local mod, **including a dry run of its patches against the player's
+   own game files** (a mod made for another game version is refused instead of breaking the game).
+4. Its `id` must match the store entry.
+
+Mods only contain data (patches, textures, sounds) and can only write below the game's romfs overlay folder: the manager
+refuses packages with absolute paths or `..`. Scripts (`.amx`) will be flagged in the store when they are supported.
 
 ## Submitting a mod
 
-1. Fork the store repository, add `mods/<id>/` with `mod.json` and your patches or files.
-2. Open a pull request: CI validates the mod.
-3. After review the mod is published and appears in the manager's list.
-
-## Trust and safety
-
-Mods only contain data (patches, textures, sounds, scripts later) and can only write below the game's romfs overlay
-folder; the manager refuses packages with absolute or `..` paths. Scripts (`.amx`) will be flagged in the store.
+1. Fork the repository and add `store/src/<id>/` with `mod.json` and your patches or files (see `docs/MOD_FORMAT.md`).
+2. Run `python tools/build_store.py --check --romfs <your update romfs> --romfs <your base romfs>`.
+3. Open a pull request. After review the maintainer runs `python tools/build_store.py` and commits `store/mods` and
+   `store/index.json`.

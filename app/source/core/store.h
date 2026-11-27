@@ -1,0 +1,25 @@
+/* Community store index (docs/STORE.md): parsing and the check of a downloaded package. */
+#ifndef STORE_H
+#define STORE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define STORE_INDEX_URL "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/index.json"
+
+typedef struct {
+    char id[64], name[96], version[24], author[64], desc[256], tags[96];
+    char url[300], sha256[72];
+    uint32_t size;
+} StoreEntry;
+
+typedef struct { StoreEntry *e; int n; } StoreList;
+
+int store_parse(const char *json, size_t len, StoreList *out, char *err, size_t errsz);
+void store_free(StoreList *l);
+/* 0 = ok, otherwise the package is rejected (wrong size or hash) */
+int store_check_package(const StoreEntry *e, const uint8_t *data, size_t len, char *err, size_t errsz);
+/* compare dotted versions: <0, 0, >0 */
+int version_cmp(const char *a, const char *b);
+
+#endif

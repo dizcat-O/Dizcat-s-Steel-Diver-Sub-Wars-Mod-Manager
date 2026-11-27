@@ -1,0 +1,66 @@
+/* Mod manager core: mod sources (folder / .sdmod), the game's own files, validation, build into the Luma overlay. */
+#ifndef MANAGER_H
+#define MANAGER_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define TITLE_ID "00040000000D7E00"
+
+/* ---- where a mod's files come from ---- */
+typedef struct ModSrc {
+    int (*read)(void *ctx, const char *name, uint8_t **buf, size_t *len);          /* 0 on success */
+    int (*list)(void *ctx, const char *prefix, char ***names, int *n);             /* sorted, names starting with prefix */
+    void (*close)(void *ctx);
+    void *ctx;
+} ModSrc;
+
+ModSrc *modsrc_open(const char *path);          /* folder, or .sdmod when built with the zip backend */
+ModSrc *modsrc_open_dir(const char *dir);
+ModSrc *modsrc_open_zip(const char *file);      /* zip backend, device builds only */
+void modsrc_close(ModSrc *s);
+void names_free(char **names, int n);
+
+/* ---- the game's own files (update romfs first, then base game) ---- */
+typedef struct GameFs {
+    int (*read)(void *ctx, const char *rel, uint8_t **buf, size_t *len);
+    int (*glob)(void *ctx, const char *pattern, char ***rels, int *n);
+    void *ctx;
+} GameFs;
+
+GameFs *gamefs_open_dirs(const char *const *roots, int nroots);
+void gamefs_close(GameFs *g);
+
+/* ---- mods ---- */
+typedef struct { char id[64], name[96], version[24], author[64], desc[256]; } ModMeta;
+
+typedef struct {
+    ModMeta meta;
+    char path[300];
+    int enabled;
+    int valid;
+    char problem[120];
+    int n_files, n_patches;
+} ModItem;
+
+typedef struct { ModItem *items; int n, cap; } ModList;
+
+int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz);
+int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz);      /* g != NULL: patches are dry-run against the game files */
+
+/* mods folder + state file -> list (valid or not), enabled flags and order restored from the state */
+int mgr_scan(const char *mods_dir, const char *state_path, ModList *out);
+void mgr_free(ModList *l);
+
+typedef void (*MgrProgress)(void *ctx, const char *what, int done, int total);
+
+/* rebuild the overlay: remove what the previous run wrote, build every enabled mod in order, save the state */
+int mgr_apply(const ModList *l, GameFs *g, const char *overlay_root, const char *state_path, MgrProgress cb, void *ctx,
+              char *err, size_t errsz, int *files_written);
+int mgr_save_state(const char *state_path, const ModList *l, const char *const *files, const char *const *owners, int nfiles);
+
+/* files written by the last apply (for conflict display); filled by mgr_scan from the state */
+extern char **g_state_files, **g_state_owners;
+extern int g_state_nfiles;
+
+#endif

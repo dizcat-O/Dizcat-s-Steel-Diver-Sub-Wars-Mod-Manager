@@ -1,0 +1,68 @@
+"""Build the community store: pack every mod folder into store/mods/<id>.sdmod and write store/index.json.
+
+  python tools/build_store.py            sources: store/src/* and examples/*
+  python tools/build_store.py --check    only validate the sources (what CI runs on pull requests)
+
+Add --romfs <dir> (twice: update, base) to dry-run the patches against your own game files.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from sdmod import package  # noqa: E402
+
+REPO_RAW = "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main"
+
+
+def deterministic_pack(folder, out):
+    """Zip with fixed timestamps so rebuilding an unchanged mod gives the same hash."""
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(Path(folder).rglob("*")):
+            if p.is_file():
+                info = zipfile.ZipInfo(p.relative_to(folder).as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                z.writestr(info, p.read_bytes())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--romfs", action="append")
+    a = ap.parse_args()
+    sources = sorted([p for d in (ROOT / "store" / "src", ROOT / "examples") if d.is_dir() for p in d.iterdir() if (p / "mod.json").is_file()])
+    entries, seen = [], set()
+    for src in sources:
+        with package.Mod(src) as mod:
+            mod.validate(a.romfs)
+            m = mod.manifest
+            if m["id"] in seen:
+                sys.exit(f"duplicate id {m['id']}")
+            seen.add(m["id"])
+            if a.check:
+                print("ok", m["id"])
+                continue
+            out = ROOT / "store" / "mods" / f"{m['id']}.sdmod"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            deterministic_pack(src, out)
+            data = out.read_bytes()
+            entries.append({
+                "id": m["id"], "name": m["name"], "version": m["version"], "author": m["author"],
+                "description": m["description"], "tags": m.get("tags", []),
+                "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                "url": f"{REPO_RAW}/store/mods/{m['id']}.sdmod",
+            })
+    if not a.check:
+        index = {"schema": 1, "updated": datetime.date.today().isoformat(), "mods": entries}
+        (ROOT / "store" / "index.json").write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"store/index.json: {len(entries)} mod(s)")
+
+
+if __name__ == "__main__":
+    main()

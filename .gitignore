@@ -2,3 +2,13 @@ dist/
 __pycache__/
 *.pyc
 *.sdmod
+!store/mods/*.sdmod
+tests/host/out/
+tools/bin/
+app/build/
+app/*.elf
+app/*.3dsx
+app/*.smdh
+app/*.cia
+app/*.map
+app/assets/banner.bnr

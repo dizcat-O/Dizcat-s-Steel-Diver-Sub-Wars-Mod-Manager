@@ -3,8 +3,8 @@
 A mod manager and community store for **Steel Diver: Sub Wars** (Nintendo 3DS): install, enable, disable and share mods
 such as new submarine stats and names, paint patterns, texts and sounds, without touching the game's files.
 
-> Status: **milestone 0**. The mod format, the `.bxml` codec, the patch engine and the PC packaging tool are done and
-> tested. The 3DS app and the store are next (see the roadmap). Unofficial fan project, not affiliated with Nintendo or Vitei.
+> Status: **milestone 1**. The 3DS manager (installed mods, store, apply) and the PC packaging tool both work with the
+> same mod format. Unofficial fan project, not affiliated with Nintendo or Vitei.
 
 ## How it works
 
@@ -14,7 +14,7 @@ install, so mods are safe to add and remove. You need Luma3DS with **Enable game
 
 Most of the game's data is not code but small binary XML files (`.bxml`): submarine stats, texts, level and crew
 definitions, paint patterns. A mod therefore ships **patches** ("set `maxTurn` of the Garfish to 10") instead of copies
-of those files. The manager applies the patches to *your own* game data, so:
+of those files. The manager applies the patches to *your own* game data (it reads the game's romfs on the console), so:
 
 * a mod never redistributes Nintendo / Vitei files,
 * several mods can change different values of the same file,
@@ -22,11 +22,25 @@ of those files. The manager applies the patches to *your own* game data, so:
 
 Mods that bring new content (a texture, a sound) simply carry the replacement files.
 
+## The 3DS app
+
+Install `SDSW-Mod-Manager.cia` (built from `app/`) with FBI. Three tabs, switch with **L / R** or by touch:
+
+| Tab | What it does |
+|---|---|
+| **Mods** | your installed mods (`sdmc:/3ds/SDSWModManager/mods/*.sdmod`): **A** switches one on or off, **X** removes it |
+| **Store** | the community list (downloaded over HTTPS, certificates verified): **A** installs or updates a mod, the download is checked against the published SHA-256 before it is used |
+| **Tools** | apply now, turn every mod off, refresh the store, reset the overlay folder |
+
+**START** (or **Y**) applies the enabled mods: the manager removes what it wrote last time, builds every enabled mod in order
+and records the result in `sdmc:/3ds/SDSWModManager/state.json`. Then start the game. If a mod cannot be applied (for
+example a patch that matches nothing in your game version) nothing is left half applied and the reason is shown.
+
 ## What mods can change
 
 | Area | How | Status |
 |---|---|---|
-| Submarine stats (speed, turn, torpedoes, dive, crew slots) | `.bxml` patch | works (codec + patch engine tested) |
+| Submarine stats (speed, turn, torpedoes, dive, crew slots) | `.bxml` patch | works |
 | Names and any text, in every language | `.bxml` patch | works |
 | Level / world / crew definitions | `.bxml` patch | works |
 | Paint patterns and decals | replacement files (texture blobs) | tooling in progress |
@@ -39,50 +53,52 @@ Limits worth knowing: the game has a fixed number of submarine types (39, the sa
 that), so new submarines replace an existing slot. Mods that change gameplay data must also be installed on the other
 console in local multiplayer.
 
-## Try it on a console (milestone 0 test)
-
-The two example mods rename the Garfish to "Dizcat Sub" and max its stats. Build them against your own game dump
-(romfs folders of the update and of the base game):
-
-```powershell
-python tools/sdmod.py install examples/dizcat-sub-name examples/turbo-garfish `
-  --romfs <update romfs> --romfs <base romfs> --sd H:\
-```
-
-(`H:\` is your SD card; use a folder to stage the files first.) Start the game: the first submarine is called
-"Dizcat Sub" and handles much better. To remove the mods, delete `sd:/luma/titles/00040000000D7E00/romfs`.
-
-## Tools
+## Making and sharing mods
 
 ```text
 python tools/sdmod.py dump <file.bxml>                        print a .bxml as readable XML
 python tools/sdmod.py validate <mod> [--romfs DIR ...]        check a mod (patches are dry-run against your game files)
 python tools/sdmod.py pack <mod folder> -o mod.sdmod          zip a mod for sharing
 python tools/sdmod.py build <mod> ... --romfs DIR -o OUT      apply mods to your game files
-python tools/sdmod.py install <mod> ... --romfs DIR --sd H:\  build straight onto the SD card
+python tools/sdmod.py install <mod> ... --romfs DIR --sd H:\  put mods on the SD card (same layout as the 3DS app)
 ```
 
-Requires Python 3.9+, no extra packages. Format details: [`docs/MOD_FORMAT.md`](docs/MOD_FORMAT.md),
-game data: [`docs/GAME_DATA.md`](docs/GAME_DATA.md), store design: [`docs/STORE.md`](docs/STORE.md).
+Requires Python 3.9+, no extra packages. Start from `examples/`. Format: [`docs/MOD_FORMAT.md`](docs/MOD_FORMAT.md),
+game data: [`docs/GAME_DATA.md`](docs/GAME_DATA.md), store: [`docs/STORE.md`](docs/STORE.md).
+
+To publish a mod, add its folder to `store/src/<id>/` in a pull request. `python tools/build_store.py` packs every mod into
+`store/mods/<id>.sdmod` and rewrites `store/index.json` (size + SHA-256); `--check` only validates and is what CI runs.
+
+## Building the app
+
+1. [devkitPro](https://github.com/devkitPro/installer/releases) with the Nintendo 3DS components, then in its MSYS2 shell:
+   `pacman -S 3ds-curl 3ds-mbedtls 3ds-zlib`.
+2. `python app/gen_assets.py` (icon, banner, jingle; needs Pillow) and the official `makerom` / `bannertool` in `tools/bin/`
+   (see `scripts/fetch_tools.ps1`).
+3. `powershell -ExecutionPolicy Bypass -File app/build.ps1` builds `app/SDSW-Mod-Manager.cia` (`... all` for the `.3dsx`).
+
+`app/romfs/cacert.pem` is the Mozilla CA bundle from curl.se (SHA-256 `427c0642...8497285`).
 
 ## Tests
 
 ```powershell
-python tests/test_lmxb.py <romfs> ...     # every .bxml of the game: parse + serialize gives the identical bytes
-python tests/test_mods.py                 # example mods change exactly the intended values
+python tests/test_lmxb.py <romfs> ...      # every .bxml of the game: parse + serialize gives the identical bytes
+python tests/test_mods.py                  # example mods change exactly the intended values
+tests\host\build_host.bat test_lmxb_c      # the C bxml writer, same check (MSVC)
+tests\host\build_host.bat test_manager     # C core end to end: scan, apply, state, disable, clean, validation
+tests\host\build_host.bat test_store       # SHA-256 vectors, store index parser, package verification
 ```
 
-The `.bxml` writer reproduces 707 of the game's 709 files byte for byte (the other two only use a more compact but
+The C core (`app/source/core`) is the same code on the console and in the host tests. Its output is byte-identical to the
+Python tool's: 707 of the game's 709 `.bxml` files are rewritten byte for byte (the other two use a more compact but
 equivalent layout), which is how the file format was verified.
 
 ## Roadmap
 
-1. **Format + PC tool** (done): `.sdmod` packages, patch engine, bxml codec.
-2. **3DS manager** (`app/`): list installed mods, enable / disable with conflict warnings, apply patches on the console
-   from the game's own romfs, same touch UI as the [save editor](https://github.com/dizcat-O/Steel-Diver-Sub-Wars-Save-Editor-3DS).
-3. **Community store**: a GitHub-hosted index (`store/index.json`) the app downloads, browse / search / install in one tap.
-4. **Paint and texture tooling**: PNG to the game's texture blobs, ready-made paint mod templates.
-5. **Audio, new models, scripts**: the harder content types listed above.
+1. **Format + PC tool** (done)
+2. **3DS manager and store** (done, first version): needs real-world testing and more mods in the store
+3. **Paint and texture tooling**: PNG to the game's texture blobs, ready-made paint mod templates
+4. **Audio, new models, scripts**: the harder content types listed above
 
 ## License
 

@@ -69,18 +69,28 @@ def cmd_build(a):
 
 
 def cmd_install(a):
+    """Build the mods into the SD card and register them the way the 3DS manager does (mods/ + state.json)."""
     mods = [package.Mod(m) for m in a.mods]
     for m in mods:
         m.validate()
-    target = Path(a.sd) / "luma" / "titles" / package.TITLE_ID / "romfs"
-    if target.exists():
-        shutil.rmtree(target)
+    sd = Path(a.sd)
+    target = sd / "luma" / "titles" / package.TITLE_ID / "romfs"
+    state = sd / "3ds" / "SDSWModManager"
+    old = state / "state.json"
+    if old.is_file():                                   # take back only what the manager wrote before
+        for rel in json.loads(old.read_text(encoding="utf-8")).get("files", {}):
+            f = target / rel
+            if f.is_file():
+                f.unlink()
     owner = _build(mods, a.romfs, target)
-    state = Path(a.sd) / "3ds" / "SDSWModManager"
-    state.mkdir(parents=True, exist_ok=True)
-    (state / "installed.json").write_text(json.dumps({
+    (state / "mods").mkdir(parents=True, exist_ok=True)
+    for m, src in zip(mods, a.mods):
+        dst = state / "mods" / f"{m.id}.sdmod"
+        m.close()
+        package.pack(src, dst) if Path(src).is_dir() else shutil.copyfile(src, dst)
+    old.write_text(json.dumps({
         "schema": 1,
-        "mods": [{"id": m.id, "version": m.manifest["version"], "name": m.manifest["name"]} for m in mods],
+        "mods": [{"id": m.id, "enabled": True} for m in mods],
         "files": owner}, indent=1), encoding="utf-8")
     print(f"installed {len(mods)} mod(s), {len(owner)} files -> {target}")
 
