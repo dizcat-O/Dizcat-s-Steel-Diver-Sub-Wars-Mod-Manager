@@ -1,5 +1,5 @@
 {
-  "file": "text/*_English.bxml",
+  "file": "text/*.bxml",
   "ops": [
     { "match": { "tag": "string", "key": "lobby_sub_name00" }, "set": { "text": "Dizcat Sub" } },
     { "match": { "tag": "string", "key": "lobby_sub_name01" }, "set": { "text": "Dizcat Sub" } },

@@ -26,7 +26,7 @@ def main(romfs):
     mod.validate(romfs)
     with tempfile.TemporaryDirectory() as td:
         written = mod.build(romfs, td)
-        check("rename: patches both English files", sorted(written) == ["text/EU_English.bxml", "text/US_English.bxml"], str(written))
+        check("rename: patches all 9 language files", len(written) == 9 and all(w.startswith("text/") for w in written), str(written))
         new = lmxb.parse((Path(td) / "text/US_English.bxml").read_bytes())
         old = lmxb.parse(next(Path(r) / "text/US_English.bxml" for r in romfs if (Path(r) / "text/US_English.bxml").exists()).read_bytes())
         diffs = []

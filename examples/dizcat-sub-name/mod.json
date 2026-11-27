@@ -4,7 +4,7 @@
   "name": "Dizcat Sub (rename example)",
   "version": "1.0.0",
   "author": "Dizcat",
-  "description": "Renames the first submarine (Garfish) to \"Dizcat Sub\" in the English texts. The smallest possible mod: a text patch.",
+  "description": "Renames the first submarine (Garfish) to \"Dizcat Sub\" in every language. The smallest possible mod: a text patch.",
   "game": { "title_ids": ["00040000000D7E00"] },
   "tags": ["example", "text"]
 }
