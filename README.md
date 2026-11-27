@@ -84,7 +84,7 @@ generated placeholder art. If you own the game, extract its textures and run `py
 
 **Game files.** The app reads the patches' source files from the installed game. If the console refuses that (the screen then shows
 the error codes), copy them once from a PC: `python tools/sdmod.py gamedata --romfs <update romfs> --romfs <base romfs> --sd H:\`
-puts `text`, `bxml` and `worlds` (6 MB) in `3ds/SDSWModManager/game`, which the app uses automatically (indicator `READY*`).
+puts `text`, `bxml`, `worlds` and `amx` (the game scripts, 9 MB) in `3ds/SDSWModManager/game`, which the app uses automatically (indicator `READY*`).
 
 `app/romfs/cacert.pem` is the Mozilla CA bundle from curl.se (SHA-256 `427c0642...8497285`).
 

@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "size": 1450944,
-  "sha256": "535b15967c5af27a6971df989df9390925b518d8fc76634e85e4a592d978eb8b",
+  "sha256": "44fd000cfa188ae3371165adcd7ced52ef88eb446511106b69ac0b6dd226c477",
   "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager.cia",
-  "notes": "Hull Emblem mods: script patches. Adds emblems on the hull."
+  "notes": "Faster store (previews cached), previews fixed, script patches need the amx folder."
 }

@@ -10,6 +10,7 @@
 
 static u32 *s_soc;
 static int s_net_ok;
+static CURL *s_curl;                       /* one handle for every request: the HTTPS connection is kept alive */
 
 int net_init(void) {
     s_soc = (u32 *)memalign(0x1000, 0x100000);
@@ -22,6 +23,7 @@ int net_init(void) {
 
 void net_exit(void) {
     if (!s_net_ok) return;
+    if (s_curl) { curl_easy_cleanup(s_curl); s_curl = NULL; }
     curl_global_cleanup();
     socExit();
     free(s_soc);
@@ -58,8 +60,10 @@ static int on_progress(void *u, curl_off_t dltotal, curl_off_t dlnow, curl_off_t
 
 int net_get(const char *url, uint8_t **buf, size_t *len, size_t max_len, NetProgress cb, void *ctx, char *err, size_t errsz) {
     if (!s_net_ok) { snprintf(err, errsz, "network not available"); return -1; }
-    CURL *c = curl_easy_init();
+    if (!s_curl) s_curl = curl_easy_init();
+    CURL *c = s_curl;
     if (!c) { snprintf(err, errsz, "curl init failed"); return -2; }
+    curl_easy_reset(c);                                                 /* keeps the open connection */
     Acc acc = { NULL, 0, 0, max_len, 0 };
     Prog pr = { cb, ctx };
     char cerr[CURL_ERROR_SIZE] = "";
@@ -83,7 +87,6 @@ int net_get(const char *url, uint8_t **buf, size_t *len, size_t max_len, NetProg
     CURLcode rc = curl_easy_perform(c);
     long code = 0;
     curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code);
-    curl_easy_cleanup(c);
     if (rc != CURLE_OK) {
         free(acc.d);
         if (acc.overflow) snprintf(err, errsz, "download too big");

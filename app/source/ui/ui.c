@@ -247,8 +247,13 @@ static void fetch_store(void) {
             M.frac = (float)i / (float)g_store.n;
             render();
             uint8_t *pb; size_t pl;
-            char perr[100];
-            if (net_get(g_store.e[i].preview, &pb, &pl, 40000, NULL, NULL, perr, sizeof perr) == 0) { gx_preview_load(&g_store_prev[i], pb, pl); free(pb); }
+            char perr[100], cpath[300];                         /* previews are cached on the SD card, keyed by the package hash */
+            snprintf(cpath, sizeof cpath, "%s/cache/%s_%.12s.tex", BASE, g_store.e[i].id, g_store.e[i].sha256);
+            if (fsu_read_file(cpath, &pb, &pl) == 0) { gx_preview_load(&g_store_prev[i], pb, pl); free(pb); continue; }
+            if (net_get(g_store.e[i].preview, &pb, &pl, 40000, NULL, NULL, perr, sizeof perr) == 0) {
+                if (gx_preview_load(&g_store_prev[i], pb, pl) == 0) fsu_write_file(cpath, pb, pl);
+                free(pb);
+            }
         }
         close_progress();
         say(COL_GOOD, "%d mod(s) in the store", g_store.n);

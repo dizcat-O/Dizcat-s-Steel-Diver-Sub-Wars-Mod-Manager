@@ -215,7 +215,7 @@ int gx_preview_load(GxPreview *p, const uint8_t *d, size_t n) {
     GSPGPU_FlushDataCache(p->tex.data, 128 * 64 * 2);
     C3D_TexSetFilter(&p->tex, GPU_LINEAR, GPU_LINEAR);
     p->st.width = 128; p->st.height = 64;
-    p->st.left = 0.0f; p->st.top = 1.0f; p->st.right = 1.0f; p->st.bottom = 0.0f;
+    p->st.left = 0.0f; p->st.top = 0.0f; p->st.right = 1.0f; p->st.bottom = 1.0f;
     p->ok = 1;
     return 0;
 }

@@ -126,7 +126,7 @@ static int run_patch(const JVal *patch, GameFs *g, const char *out_root, FileSet
     if (!pattern[0] || !safe_name(pattern) || !ops || ops->t != J_ARR || ops->n == 0) { seterr(err, errsz, "%s", "a patch needs 'file' and a non-empty 'ops'"); return -1; }
     char **rels = NULL; int n = 0;
     if (!g) { seterr(err, errsz, "%s", "the game's files are not available (is Steel Diver installed on the SD card?)"); return -1; }
-    if (g->glob(g->ctx, pattern, &rels, &n) != 0 || n == 0) { names_free(rels, 0); seterr(err, errsz, "game file not found: %s", pattern); return -1; }
+    if (g->glob(g->ctx, pattern, &rels, &n) != 0 || n == 0) { names_free(rels, 0); seterr(err, errsz, "game file not found: %s (is the folder missing from 3ds/SDSWModManager/game on the SD?)", pattern); return -1; }
     int rc = 0, touched = 0;
     int is_amx = !strcmp(json_str(json_get(patch, "kind"), ""), "amx");
     for (int i = 0; i < n && rc == 0; i++) {

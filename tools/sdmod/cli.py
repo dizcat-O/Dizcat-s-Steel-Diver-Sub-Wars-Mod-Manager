@@ -98,7 +98,7 @@ def cmd_install(a):
 def cmd_gamedata(a):
     """Copy the data files patches work on (merged: update over base) to <sd>/3ds/SDSWModManager/game."""
     out = Path(a.sd) / "3ds" / "SDSWModManager" / "game"
-    folders = a.folders or ["text", "bxml", "worlds"]
+    folders = a.folders or ["text", "bxml", "worlds", "amx"]
     seen = {}
     for root in a.romfs:                                  # earlier roots win (update first)
         for folder in folders:
