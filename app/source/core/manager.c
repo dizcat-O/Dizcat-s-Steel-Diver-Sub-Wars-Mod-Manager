@@ -221,7 +221,16 @@ int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz) {
         }
         json_free(p);
     }
-    if (rc == 0 && nr == 0 && npj == 0) { seterr(err, errsz, "%s", "a mod needs romfs/ files or patches/*.json"); rc = -1; }
+    for (int o = 0; o < m.nopt && rc == 0; o++)             /* every choice of every option must bring files */
+        for (int c = 0; c < m.opt[o].nch && rc == 0; c++) {
+            char prefix[200], **names; int n;
+            snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", m.opt[o].id, m.opt[o].ch[c].id);
+            s->list(s->ctx, prefix, &names, &n);
+            for (int i = 0; i < n; i++) if (!safe_name(names[i])) { seterr(err, errsz, "unsafe path in mod: %s", names[i]); rc = -1; }
+            if (rc == 0 && n == 0) { if (err && errsz) snprintf(err, errsz, "option %s / %s has no files", m.opt[o].id, m.opt[o].ch[c].id); rc = -1; }
+            names_free(names, n);
+        }
+    if (rc == 0 && nr == 0 && npj == 0 && m.nopt == 0) { seterr(err, errsz, "%s", "a mod needs romfs/ files, patches/*.json or options"); rc = -1; }
     names_free(romfs, nr);
     names_free(patches, np);
     return rc;

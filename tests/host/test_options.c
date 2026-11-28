@@ -21,6 +21,10 @@ int main(int argc, char **argv) {
     for (int i = 0; i < l.n; i++) if (!strcmp(l.items[i].meta.id, "hull-emblem")) mi = i;
     CHECK(mi >= 0 && l.items[mi].valid, "hull-emblem found and valid (%s)", mi >= 0 ? l.items[mi].problem : "?");
     if (mi < 0) return 1;
+    int mu = -1;
+    for (int i = 0; i < l.n; i++) if (!strcmp(l.items[i].meta.id, "title-music")) mu = i;
+    CHECK(mu >= 0 && l.items[mu].valid, "title-music (options only, no romfs/patches) is valid (%s)", mu >= 0 ? l.items[mu].problem : "missing");
+    CHECK(mu >= 0 && l.items[mu].meta.nopt == 1 && l.items[mu].meta.opt[0].nch == 4 && !l.items[mu].meta.opt[0].on_hull, "title-music options parsed, not on the hull");
     ModItem *it = &l.items[mi];
     CHECK(it->meta.nopt == 1 && it->meta.opt[0].nch == 10 && !strcmp(it->meta.opt[0].ch[3].id, "gear"), "options parsed (%d, %d)", it->meta.nopt, it->meta.opt[0].nch);
     it->enabled = 1;
