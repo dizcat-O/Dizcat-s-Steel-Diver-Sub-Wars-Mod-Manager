@@ -343,7 +343,10 @@ static void install_store(int i) {
 }
 
 /* ---- app self update ---- */
+static int g_updated;                       /* an update was installed during this run: the new code only runs after a restart */
+
 static void check_update(int quiet) {
+    if (g_updated) { if (!quiet) open_message("Already updated", "The new version is installed. Close the manager and open it again from the HOME menu."); return; }
     if (!quiet) open_progress("Looking for updates");
     uint8_t *buf; size_t len;
     char err[200] = "";
@@ -372,16 +375,19 @@ static void do_update(void) {
     render();
     int rc = cia_install(buf, len, err, sizeof err);
     int saved = 0;
-    if (rc != 0) saved = fsu_write_file("sdmc:/SDSW-Mod-Manager.cia", buf, len) == 0;      /* keep the verified file: FBI can install it */
+    int already = rc != 0 && strstr(err, "already installed") != NULL;
+    if (rc != 0 && !already) saved = fsu_write_file("sdmc:/SDSW-Mod-Manager.cia", buf, len) == 0;      /* keep the verified file: FBI can install it */
     free(buf);
     close_progress();
     if (rc != 0) {
         char m[300];
-        snprintf(m, sizeof m, "%s. %s", err, saved ? "The new version was saved as SDSW-Mod-Manager.cia at the root of the SD card: install it with FBI (SD > that file > Install)." : "Could not save it either.");
+        if (already) snprintf(m, sizeof m, "%s.", err);
+        else snprintf(m, sizeof m, "%s. %s", err, saved ? "The new version was saved as SDSW-Mod-Manager.cia at the root of the SD card: install it with FBI (SD > that file > Install)." : "Could not save it either.");
         open_message("Automatic install failed", m);
         return;
     }
-    open_message("Updated!", "The new version is installed. Quit and open the app again from the HOME menu.");
+    g_updated = 1;
+    open_confirm("Updated!", "The new version is installed. Leave the manager now? Open it again from the HOME menu to use the new version.", A_QUIT, 0);
 }
 
 static void remove_mod(int i) {

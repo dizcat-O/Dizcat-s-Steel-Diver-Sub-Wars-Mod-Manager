@@ -15,7 +15,13 @@ int cia_install(const uint8_t *buf, size_t len, char *err, size_t errsz) {
     while (off < len) {
         u32 n = (len - off) > 0x20000 ? 0x20000 : (u32)(len - off), w = 0;
         rc = FSFILE_Write(h, &w, off, buf + off, n, 0);
-        if (R_FAILED(rc) || w != n) { snprintf(err, errsz, "write failed (%08lX)", (unsigned long)rc); AM_CancelCIAInstall(h); goto done; }
+        if (R_FAILED(rc) || w != n) {
+            if ((unsigned long)rc == 0xC8E083FCUL) snprintf(err, errsz, "this version is already installed (C8E083FC): close the app and open it again from HOME");
+            else if ((unsigned long)rc == 0xD8E08027UL) snprintf(err, errsz, "an equal or newer version is installed (D8E08027)");
+            else snprintf(err, errsz, "write failed (%08lX)", (unsigned long)rc);
+            AM_CancelCIAInstall(h);
+            goto done;
+        }
         off += n;
     }
     rc = AM_FinishCiaInstall(h);

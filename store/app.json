@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.4.1",
+  "version": "1.4.2",
   "size": 1459136,
-  "sha256": "8a36da55c06c51e0e9b6b81232d4b2a342e920ae0311f4329baf9a0dff9e5e55",
+  "sha256": "1b9a0687bbeee98f6e0721ba26879e10df9f106da3b3d77f4de996930f16bf2b",
   "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager.cia",
-  "notes": "Fix: the auto-install failed because every CIA had the same console title version; now it always rises."
+  "notes": "Updater: asks to leave the app after installing, explains 'already installed'."
 }
