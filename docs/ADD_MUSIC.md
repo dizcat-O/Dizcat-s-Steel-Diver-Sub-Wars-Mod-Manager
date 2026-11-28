@@ -9,7 +9,7 @@ fetches only when the user picks it (`Y` on the mod in the Mods tab).
 Convert (step 1), then one command does steps 2 to 5 and the upload:
 
 ```powershell
-python tools/add_song.py "C:\songs.bcstm" "C:\songs\cover.png" "Song name (Game)" --mod my-music
+python tools/add_song.py "C:\songs\a.bcstm" "C:\songs\cover.png" "Song name (Game)" --mod my-music
 ```
 
 The first time it creates the mod `my-music` (with the "Game's own music" default); the next songs are added to it and the mod's version is raised so that the
