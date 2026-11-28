@@ -84,6 +84,7 @@ int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
             const JVal *jo = opts->items[o], *chs = json_get(jo, "choices");
             copy_field(po->id, sizeof po->id, jo, "id");
             copy_field(po->name, sizeof po->name, jo, "name");
+            po->on_hull = json_bool(json_get(jo, "hull"), 1);
             if (!id_ok(po->id) || !po->name[0] || !chs || chs->t != J_ARR || chs->n == 0 || chs->n > MOD_MAX_CH) { seterr(err, errsz, "%s", "mod.json: bad option (id, name, 1 to 12 choices)"); goto out; }
             for (size_t c = 0; c < chs->n; c++) {
                 ModChoice *pc = &po->ch[po->nch];

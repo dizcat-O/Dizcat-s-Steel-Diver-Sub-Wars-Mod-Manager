@@ -36,7 +36,7 @@ void gamefs_close(GameFs *g);
 #define MOD_MAX_OPT 3
 #define MOD_MAX_CH 12
 typedef struct { char id[24], name[40]; } ModChoice;
-typedef struct { char id[24], name[40]; int nch; ModChoice ch[MOD_MAX_CH]; } ModOption;
+typedef struct { char id[24], name[40]; int nch, on_hull; ModChoice ch[MOD_MAX_CH]; } ModOption;      /* on_hull: the chooser draws the picture on a submarine */
 typedef struct { char id[64], name[96], version[24], author[64], desc[256]; int icon; int nopt; ModOption opt[MOD_MAX_OPT]; } ModMeta;       /* icon: game sub icon 0..35, -1 = pick from the id */
 
 typedef struct {

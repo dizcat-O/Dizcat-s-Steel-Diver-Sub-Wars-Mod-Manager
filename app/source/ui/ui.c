@@ -104,8 +104,23 @@ static int find_mod(const char *id) {
 }
 
 static void reload_mods(void) {
+    struct { char id[64]; int en, sel[MOD_MAX_OPT]; } keep[64];          /* unapplied toggles and choices survive a rescan */
+    int nk = 0;
+    for (int i = 0; i < g_mods.n && nk < 64; i++, nk++) {
+        snprintf(keep[nk].id, sizeof keep[nk].id, "%s", g_mods.items[i].meta.id);
+        keep[nk].en = g_mods.items[i].enabled;
+        memcpy(keep[nk].sel, g_mods.items[i].sel, sizeof keep[nk].sel);
+    }
     mgr_free(&g_mods);
     mgr_scan(MODS_DIR, STATE, &g_mods);
+    for (int i = 0; i < g_mods.n; i++)
+        for (int k = 0; k < nk; k++)
+            if (!strcmp(g_mods.items[i].meta.id, keep[k].id)) {
+                g_mods.items[i].enabled = keep[k].en && g_mods.items[i].valid;
+                for (int o = 0; o < g_mods.items[i].meta.nopt; o++)
+                    g_mods.items[i].sel[o] = keep[k].sel[o] >= 0 && keep[k].sel[o] < g_mods.items[i].meta.opt[o].nch ? keep[k].sel[o] : 0;
+                break;
+            }
     for (int i = 0; i < 64; i++) gx_preview_free(&g_mod_prev[i]);
     for (int i = 0; i < g_mods.n && i < 64; i++) {
         if (!g_mods.items[i].valid) continue;
@@ -177,6 +192,15 @@ static void render(void);
 /* ---- mod options: pick a choice and see it on a random submarine ---- */
 static int g_opt_mod, g_opt_o, g_opt_row, g_opt_sub;
 static GxPreview g_opt_thumb[MOD_MAX_CH];
+
+static const uint8_t HULL_ANCHOR[36][2] = {
+    {126, 145}, {129, 133}, {128, 139}, {124, 145}, {124, 145}, {126, 139},
+    {124, 139}, {128, 139}, {124, 145}, {124, 145}, {124, 139}, {126, 139},
+    {124, 139}, {126, 139}, {124, 133}, {126, 145}, {126, 145}, {129, 139},
+    {128, 145}, {128, 151}, {128, 139}, {126, 145}, {120, 128}, {122, 139},
+    {133, 133}, {129, 145}, {128, 139}, {126, 145}, {128, 133}, {128, 133},
+    {128, 133}, {128, 133}, {126, 122}, {128, 133}, {126, 128}, {126, 133}
+};
 
 static void opt_free(void) { for (int i = 0; i < MOD_MAX_CH; i++) gx_preview_free(&g_opt_thumb[i]); }
 
@@ -532,10 +556,11 @@ static void update(float dt) {
                 if (tp.py >= 164 && tp.px >= 26 && tp.px < 150) M.closing = 1;
             }
             if (ok) {
-                if (mi->sel[g_opt_o] != g_opt_row && mi->enabled) g_dirty = 1;
+                if (mi->sel[g_opt_o] != g_opt_row || !mi->enabled) g_dirty = 1;
                 mi->sel[g_opt_o] = g_opt_row;
+                mi->enabled = 1;                                   /* picking a choice means you want the mod */
                 M.closing = 1;
-                say(COL_GOOD, "%s: %s%s", po->name, po->ch[g_opt_row].name, mi->enabled ? ". Press START to apply." : ". Turn the mod on.");
+                say(COL_GOOD, "%s: %s. Mod on, press START to apply.", po->name, po->ch[g_opt_row].name);
             } else if (kd & KEY_B) M.closing = 1;
         }
         return;
@@ -967,7 +992,10 @@ static void draw_modal(void) {
         gx_rrect(160, py + 38, 136, 118, 8, RGBA(14, 6, 32, 255));
         float sx = 166, sy = py + 46;
         gx_img(SH_ICONS, IC_SUB(g_opt_sub), sx, sy, 124, 43, 1.0f, false);
-        if (g_opt_row < MOD_MAX_CH) gx_preview_draw(&g_opt_thumb[g_opt_row], sx + 124 * 0.40f - 9, sy + 43 * 0.30f - 9, 18, 18, 1.0f);
+        if (g_opt_row < MOD_MAX_CH && po->on_hull) {
+            float hx = sx + (float)HULL_ANCHOR[g_opt_sub][0] / 255.0f * 124.0f, hy = sy + (float)HULL_ANCHOR[g_opt_sub][1] / 255.0f * 43.0f;
+            gx_preview_draw(&g_opt_thumb[g_opt_row], hx - 8, hy - 8, 16, 16, 1.0f);
+        }
         gx_rect(170, py + 96, 116, 1, RGBA(255, 255, 255, 30));
         if (g_opt_row < MOD_MAX_CH) gx_preview_draw(&g_opt_thumb[g_opt_row], 202, py + 102, 48, 48, 1.0f);
         gx_text(228, py + 160, 0.38f, COL_DIM, TX_CENTER, "Y / tap: other submarine");

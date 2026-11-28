@@ -96,3 +96,7 @@ A mod can let the player choose between variants (the app shows them with `Y` on
   is the picture shown in the chooser.
 * The selection is stored in `state.json` (`"opts": { "emblem": "gear" }`) and used by the next apply.
 * A mod with only options (no `romfs/`, no `patches/`) is valid, as long as every choice has files.
+* An option can set `"hull": false` when its picture is not an emblem: the chooser then does not draw it on the submarine.
+* `tools/gen_emblem_mods.py` and `tools/gen_title_music.py` build the two store mods that use options.
+* Your own song: `tools/make_music_mod.py "song.mp3" --name "..." --update-romfs ... --base-romfs ...` makes a personal mod folder for
+  `sd:/3ds/SDSWModManager/mods/` (needs ffmpeg). Do not publish songs you did not write.

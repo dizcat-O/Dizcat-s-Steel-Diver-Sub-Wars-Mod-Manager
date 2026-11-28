@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "title-music",
+  "name": "Title Music",
+  "version": "1.0.0",
+  "author": "Dizcat",
+  "description": "Pick the music of the title screen (Y on the mod): sonar synthwave, chiptune quest, calm harbor or deep pressure. All tracks are original. For your own song see tools/make_music_mod.py in the repository.",
+  "game": {
+    "title_ids": [
+      "00040000000D7E00"
+    ]
+  },
+  "tags": [
+    "music",
+    "title"
+  ],
+  "icon": 20,
+  "options": [
+    {
+      "id": "track",
+      "name": "Track",
+      "hull": false,
+      "choices": [
+        {
+          "id": "sonar",
+          "name": "Sonar synthwave"
+        },
+        {
+          "id": "chiptune",
+          "name": "Chiptune quest"
+        },
+        {
+          "id": "harbor",
+          "name": "Calm harbor"
+        },
+        {
+          "id": "deep",
+          "name": "Deep pressure"
+        }
+      ]
+    }
+  ]
+}

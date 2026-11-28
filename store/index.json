@@ -20,20 +20,20 @@
       "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem.t3x"
     },
     {
-      "id": "sonar-title-theme",
-      "name": "Sonar Title Theme",
+      "id": "title-music",
+      "name": "Title Music",
       "version": "1.0.0",
       "author": "Dizcat",
-      "description": "A new title screen music: a 29 second synthwave loop in A minor with a sonar ping, written for this manager. Replaces the original title theme.",
+      "description": "Pick the music of the title screen (Y on the mod): sonar synthwave, chiptune quest, calm harbor or deep pressure. All tracks are original. For your own song see tools/make_music_mod.py in the repository.",
       "tags": [
         "music",
         "title"
       ],
       "icon": 20,
-      "size": 932621,
-      "sha256": "8a3245552cca5559431b6a90cc6f1ac07c4b76e7a41fee5cbb275324f1f4d628",
-      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/sonar-title-theme.sdmod",
-      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/sonar-title-theme.t3x"
+      "size": 3578005,
+      "sha256": "106f4b97cad835bb1a3c92fec024f8aa278597f9662577ce7c9c9d058a6efd88",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/title-music.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/title-music.t3x"
     }
   ]
 }
