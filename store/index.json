@@ -20,6 +20,22 @@
       "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem.t3x"
     },
     {
+      "id": "my-music",
+      "name": "My Music",
+      "version": "1.0.0",
+      "author": "me",
+      "description": "Pick the music of the title screen (Y on the mod). A song is downloaded only when you pick it.",
+      "tags": [
+        "music",
+        "title"
+      ],
+      "icon": 20,
+      "size": 4160,
+      "sha256": "a11e81099dab2747b32f623b68ba7fc1fffd1c8d47d3005fa6e25c31a582438e",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/my-music.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/my-music.t3x"
+    },
+    {
       "id": "title-music",
       "name": "Title Music",
       "version": "1.1.0",
