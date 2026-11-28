@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "mods": [
+    {
+      "id": "my-title-music",
+      "name": "My Title Music",
+      "version": "1.0.0",
+      "author": "me",
+      "description": "Title screen music from my own audio files.",
+      "tags": [
+        "music",
+        "title"
+      ],
+      "size": 40855,
+      "sha256": "04489e1721600966b993474a9af22c537e506e9c1999672a96a4f49e816a3f27",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/personal/my-title-music.sdmod",
+      "icon": 20
+    }
+  ]
+}

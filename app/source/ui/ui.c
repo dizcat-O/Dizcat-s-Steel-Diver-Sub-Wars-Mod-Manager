@@ -368,12 +368,13 @@ static void add_local_store(void) {
     SwkbdState sw;
     char in[120] = "";
     swkbdInit(&sw, SWKBD_TYPE_NORMAL, 2, 100);
-    swkbdSetHintText(&sw, "PC address, e.g. 192.168.1.20   (clear = remove)");
+    swkbdSetHintText(&sw, "PC address 192.168.1.20, a link, or gh:user/repo/branch/folder");
     swkbdSetValidation(&sw, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
     if (swkbdInputText(&sw, in, sizeof in) != SWKBD_BUTTON_CONFIRM) return;
     if (!strcmp(in, "clear")) { fsu_remove(SOURCES_FILE); say(COL_DIM, "Local stores removed"); fetch_store(); return; }
     char url[200];
-    if (strstr(in, "://")) snprintf(url, sizeof url, "%s", in);
+    if (!strncmp(in, "gh:", 3)) snprintf(url, sizeof url, "https://raw.githubusercontent.com/%s", in + 3);          /* gh:user/repo/branch/folder */
+    else if (strstr(in, "://")) snprintf(url, sizeof url, "%s", in);
     else snprintf(url, sizeof url, "http://%s%s", in, strchr(in, ':') ? "" : ":8000");
     size_t ul = strlen(url);
     while (ul && url[ul - 1] == '/') url[--ul] = 0;

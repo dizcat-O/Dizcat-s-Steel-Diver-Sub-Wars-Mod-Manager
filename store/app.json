@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.6.0",
+  "version": "1.6.1",
   "size": 1463232,
-  "sha256": "31afbb8f3f6d62ea008cd02161dce0993de93dcf561a34e994d27b3dbdb697a0",
-  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.6.0.cia",
-  "notes": "Local stores: add your PC (Tools) and install your own mods over Wi-Fi."
+  "sha256": "a6f6df6fd52607edf6da5b723e2e4e1c26979be1036f60563e154ac089e4d11f",
+  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.6.1.cia",
+  "notes": "Local store shorthand gh:user/repo/branch/folder (type it once in Tools)."
 }

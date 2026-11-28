@@ -19,3 +19,4 @@ app/assets/banner.png
 local_mods/
 local_store/
 local_store_online/
+tests/host/out_asan/
