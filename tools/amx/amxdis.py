@@ -21,10 +21,15 @@ def listing(a):
             txt = f"func_{(addr + ops[0]) & 0xffffffff:x}"
         elif ops:
             txt = " ".join(f"{(o if o < 0x80000000 else o - (1 << 32)):d}" for o in ops[:6])
-            if op in ("CONST_PRI", "CONST_ALT", "PUSH_C", "PUSH") and ops[0] % 4 == 0 and 0 < ops[0] < len(a.data) * 4:
-                s = a.string_at(ops[0])
-                if len(s) >= 2 and all(32 <= ord(ch) < 127 for ch in s):
-                    txt += f'   ; "{s}"'
+            if op in ("CONST_PRI", "CONST_ALT", "PUSH_C", "PUSH", "CONST") or op.startswith("PUSH") and op.endswith("_C"):
+                strs = []
+                for o in ops:
+                    if o % 4 == 0 and 0 < o < len(a.data) * 4:
+                        s = a.string_at(o)
+                        if len(s) >= 3 and all(32 <= ord(ch) < 127 for ch in s):
+                            strs.append(s)
+                if strs:
+                    txt += "   ; " + " | ".join(f'"{s}"' for s in strs)
         out.append(f"{addr:6x}: {op.lower():10s} {txt}")
     return "\n".join(out)
 

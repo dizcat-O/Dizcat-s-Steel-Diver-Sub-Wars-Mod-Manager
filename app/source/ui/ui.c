@@ -347,9 +347,16 @@ static void do_update(void) {
     M.detail[0] = 0; M.frac = 1.0f;
     render();
     int rc = cia_install(buf, len, err, sizeof err);
+    int saved = 0;
+    if (rc != 0) saved = fsu_write_file("sdmc:/SDSW-Mod-Manager.cia", buf, len) == 0;      /* keep the verified file: FBI can install it */
     free(buf);
     close_progress();
-    if (rc != 0) { open_message("Install failed", err); return; }
+    if (rc != 0) {
+        char m[300];
+        snprintf(m, sizeof m, "%s. %s", err, saved ? "The new version was saved as SDSW-Mod-Manager.cia at the root of the SD card: install it with FBI (SD > that file > Install)." : "Could not save it either.");
+        open_message("Automatic install failed", m);
+        return;
+    }
     open_message("Updated!", "The new version is installed. Quit and open the app again from the HOME menu.");
 }
 

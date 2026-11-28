@@ -6,6 +6,7 @@
 int cia_install(const uint8_t *buf, size_t len, char *err, size_t errsz) {
     Result rc = amInit();
     if (R_FAILED(rc)) { snprintf(err, errsz, "AM service unavailable (%08lX)", (unsigned long)rc); return -1; }
+    if (R_FAILED(AM_QueryAvailableExternalTitleDatabase(NULL))) AM_InitializeExternalTitleDatabase(false);   /* what FBI does first */
     Handle h = 0;
     u64 off = 0;
     int ret = -1;
