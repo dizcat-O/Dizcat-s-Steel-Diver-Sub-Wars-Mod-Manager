@@ -26,9 +26,11 @@ ICON			:=	assets/icon.png
 BANNER_IMAGE	:=	assets/banner.png
 BANNER_AUDIO	:=	assets/audio.wav
 RSF				:=	app.rsf
+# makerom keeps only the major field (bits 10-15) and the micro nibble of -ver and drops the minor bits, and AM refuses a CIA whose title version
+# is not higher than the installed one. So the title version is ((MAJOR*10+MINOR) << 10) | MICRO: 1.4.1 -> 14337, always rising with the release.
 VERSION_MAJOR	:=	1
 VERSION_MINOR	:=	4
-VERSION_MICRO	:=	0
+VERSION_MICRO	:=	1
 UNIQUE_ID		:=	0xF5D53
 PRODUCT_CODE	:=	CTR-HB-SDMM
 
@@ -94,7 +96,7 @@ cia: all
 	@mkdir -p $(BUILD)
 	if [ -f assets/banner.bnr ]; then cp assets/banner.bnr $(BUILD)/banner.bnr; else "$(BANNERTOOL)" makebanner -i "$(BANNER_IMAGE)" -a "$(BANNER_AUDIO)" -o $(BUILD)/banner.bnr; fi
 	"$(BANNERTOOL)" makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i "$(ICON)" -f "visible,nosavebackups" -o $(BUILD)/icon.icn
-	"$(MAKEROM)" -f cia -o $(TARGET).cia -target t -exefslogo -ver $(shell echo $$(($(VERSION_MAJOR)*1024+$(VERSION_MINOR)*16+$(VERSION_MICRO)))) -elf $(TARGET).elf -rsf $(RSF) -banner $(BUILD)/banner.bnr -icon $(BUILD)/icon.icn -DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="$(PRODUCT_CODE)" -DAPP_UNIQUE_ID="$(UNIQUE_ID)"
+	"$(MAKEROM)" -f cia -o $(TARGET).cia -target t -exefslogo -ver $(shell echo $$((($(VERSION_MAJOR)*10+$(VERSION_MINOR))*1024+$(VERSION_MICRO)))) -elf $(TARGET).elf -rsf $(RSF) -banner $(BUILD)/banner.bnr -icon $(BUILD)/icon.icn -DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="$(PRODUCT_CODE)" -DAPP_UNIQUE_ID="$(UNIQUE_ID)"
 	@echo built ... $(TARGET).cia
 
 clean:

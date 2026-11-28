@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.4.0",
+  "version": "1.4.1",
   "size": 1459136,
-  "sha256": "cc65ec2abe640041e439bf389d68a156e817721e8e04f815801267f737ac1fd5",
+  "sha256": "8a36da55c06c51e0e9b6b81232d4b2a342e920ae0311f4329baf9a0dff9e5e55",
   "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager.cia",
-  "notes": "Title Music mod with 4 tracks to choose from; chooser turns the mod on; toggles and choices survive installs and removals; preview placed on the hull."
+  "notes": "Fix: the auto-install failed because every CIA had the same console title version; now it always rises."
 }
