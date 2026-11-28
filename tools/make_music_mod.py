@@ -5,7 +5,8 @@
 
 With several files the mod has a "Track" option: press Y on the mod in the Mod Manager to pick the song. Copy the resulting folder to
 sd:/3ds/SDSWModManager/mods/<id>/ and switch the mod on. Needs ffmpeg (mp3, ogg, flac, wav, m4a ...) and tex3ds (devkitPro) for the
-chooser pictures. The game's title music is stereo and loops from the start (or from --loop-start seconds).
+chooser pictures. The game's title music is stereo and loops from the start (or from --loop-start seconds). The album cover embedded in each file (mp3 / m4a / flac
+tags) becomes the picture of the track in the chooser; files without one get a waveform. Only the track you pick is copied to the game.
 Songs you did not make are your own business: do not publish them in the community store.
 """
 import argparse
@@ -44,6 +45,18 @@ def decode(path, seconds):
     if len(pcm) < RATE:
         sys.exit(f"{path}: shorter than one second")
     return pcm
+
+
+def cover(path, size=64):
+    """The picture embedded in the audio file (album cover), cropped square, or None."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "cover.png"
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-an", "-frames:v", "1", "-vf",
+                            f"scale={size}:{size}:force_original_aspect_ratio=increase,crop={size}:{size}", "-y", str(out)], capture_output=True)
+        if r.returncode == 0 and out.is_file():
+            return Image.open(out).convert("RGBA").copy()
+    return None
 
 
 def slug(text, fallback):
@@ -86,7 +99,9 @@ def main():
         tid = slug(Path(f).stem, f"track-{n + 1}")
         while any(t[0] == tid for t in tracks):
             tid += "-x"
-        tracks.append((tid, Path(f).stem[:38], pcm, data))
+        art = cover(f)
+        tracks.append((tid, Path(f).stem[:38], pcm, data, art))
+        print(f"  cover: {'from the file' if art else 'none, drawing a waveform'}")
         print(f"{Path(f).name}: {len(pcm) / RATE:.1f} s, {len(data) / 1e6:.2f} MB")
     meta = {"schema": 1, "id": mid, "name": a.name, "version": "1.0.0", "author": "me",
             "description": "Title screen music from my own audio files.", "game": {"title_ids": ["00040000000D7E00"]},
@@ -96,11 +111,11 @@ def main():
         d.mkdir(parents=True)
         (d / STREAM).write_bytes(tracks[0][3])
     else:
-        for tid, name, pcm, data in tracks:
+        for tid, name, pcm, data, art in tracks:
             d = out / "options" / "track" / tid
             (d / "romfs" / "audiores" / "stream").mkdir(parents=True)
             (d / "romfs" / "audiores" / "stream" / STREAM).write_bytes(data)
-            (d / "thumb.t3x").write_bytes(preview.to_t3x(thumb(pcm), "rgba8888"))
+            (d / "thumb.t3x").write_bytes(preview.to_t3x(art if art else thumb(pcm), "rgba8888"))
         meta["options"] = [{"id": "track", "name": "Track", "hull": False, "choices": [{"id": t[0], "name": t[1]} for t in tracks]}]
     (out / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(f"{out}  -> copy to sd:/3ds/SDSWModManager/mods/{mid}/")
