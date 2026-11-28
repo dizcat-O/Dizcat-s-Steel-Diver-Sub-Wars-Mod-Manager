@@ -4,6 +4,17 @@ The game plays one stream for the title screen: `audiores/stream/Title_lr.n.327.
 A song mod replaces that file. In the store the songs are **choices of one option** ("Track") of a mod; every song is a separate download that the app
 fetches only when the user picks it (`Y` on the mod in the Mods tab).
 
+## The quick way
+
+Convert (step 1), then one command does steps 2 to 5 and the upload:
+
+```powershell
+python tools/add_song.py "C:\songs.bcstm" "C:\songs\cover.png" "Song name (Game)" --mod my-music
+```
+
+The first time it creates the mod `my-music` (with the "Game's own music" default); the next songs are added to it and the mod's version is raised so that the
+3DS offers an update. `--mod-name "My Music"` names a new mod, `--no-push` stops before git commit / push. Details below.
+
 ## 1. Convert the audio to the game's format (BCSTM)
 
 Needs ffmpeg, devkitPro's `tex3ds` (for the pictures) and the extracted game files (only for the BCSTM header template).
