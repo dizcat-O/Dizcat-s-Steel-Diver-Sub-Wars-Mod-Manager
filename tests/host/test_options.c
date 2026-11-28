@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     int mu = -1;
     for (int i = 0; i < l.n; i++) if (!strcmp(l.items[i].meta.id, "title-music")) mu = i;
     CHECK(mu >= 0 && l.items[mu].valid, "title-music (options only, no romfs/patches) is valid (%s)", mu >= 0 ? l.items[mu].problem : "missing");
-    CHECK(mu >= 0 && l.items[mu].meta.nopt == 1 && l.items[mu].meta.opt[0].nch == 4 && !l.items[mu].meta.opt[0].on_hull, "title-music options parsed, not on the hull");
+    CHECK(mu >= 0 && l.items[mu].meta.nopt == 1 && l.items[mu].meta.opt[0].nch == 5 && !l.items[mu].meta.opt[0].on_hull && l.items[mu].meta.opt[0].ch[0].empty && l.items[mu].meta.opt[0].ch[1].remote, "title-music: empty default + remote tracks, not on the hull");
     ModItem *it = &l.items[mi];
     CHECK(it->meta.nopt == 1 && it->meta.opt[0].nch == 10 && !strcmp(it->meta.opt[0].ch[3].id, "gear"), "options parsed (%d, %d)", it->meta.nopt, it->meta.opt[0].nch);
     it->enabled = 1;
@@ -46,6 +46,35 @@ int main(int argc, char **argv) {
     int m2 = -1;
     for (int i = 0; i < l2.n; i++) if (!strcmp(l2.items[i].meta.id, "hull-emblem")) m2 = i;
     CHECK(m2 >= 0 && l2.items[m2].sel[0] == 3 && l2.items[m2].enabled, "choice and enabled flag restored");
+    /* remote choices: refused until downloaded, then written to the overlay, verified by hash */
+    {
+        char dl[700], cp[900], asset[900];
+        snprintf(dl, sizeof dl, "%s/downloads", argv[4]);
+        mgr_set_download_dir(dl);
+        ModItem *tm = &l.items[mu];
+        tm->enabled = 1;
+        tm->sel[0] = 1;
+        int w2 = 0;
+        CHECK(mgr_apply(&l, g, ov, state, NULL, NULL, err, sizeof err, &w2) != 0 && strstr(err, "not downloaded"), "an undownloaded remote choice is refused: %s", err);
+        const char *base = strrchr(tm->meta.opt[0].ch[1].rurl, '/') + 1;
+        snprintf(asset, sizeof asset, "%s/../assets/title-music/%s", argv[3], base);
+        mgr_remote_cache_path(&tm->meta, 0, 1, cp, sizeof cp);
+        uint8_t *ab; size_t al;
+        CHECK(fsu_read_file(asset, &ab, &al) == 0 && al == tm->meta.opt[0].ch[1].rsize, "the store asset exists with the announced size");
+        fsu_write_file(cp, ab, al);
+        CHECK(mgr_remote_cached(&tm->meta, 0, 1), "cache recognised");
+        CHECK(mgr_apply(&l, g, ov, state, NULL, NULL, err, sizeof err, &w2) == 0, "apply with the downloaded track: %s", err);
+        snprintf(p, sizeof p, "%s/audiores/stream/Title_lr.n.327.dspadpcm.bcstm", ov);
+        uint8_t *ob; size_t ol;
+        CHECK(fsu_read_file(p, &ob, &ol) == 0 && ol == al && !memcmp(ob, ab, al), "the track is in the overlay");
+        ab[100] ^= 0xFF;                                         /* a damaged download is refused and removed */
+        fsu_write_file(cp, ab, al);
+        CHECK(mgr_apply(&l, g, ov, state, NULL, NULL, err, sizeof err, &w2) != 0 && strstr(err, "damaged"), "a damaged download is refused: %s", err);
+        tm->sel[0] = 0;                                          /* the "empty" default adds nothing */
+        CHECK(mgr_apply(&l, g, ov, state, NULL, NULL, err, sizeof err, &w2) == 0, "empty choice applies: %s", err);
+        snprintf(p, sizeof p, "%s/audiores/stream/Title_lr.n.327.dspadpcm.bcstm", ov);
+        CHECK(fsu_read_file(p, &ob, &ol) != 0, "nothing of the music is left in the overlay");
+    }
     mgr_free(&l); mgr_free(&l2);
     gamefs_close(g);
     printf(fails ? "FAILED\n" : "ALL PASS\n");

@@ -6,6 +6,7 @@ synthesized here; nothing of the game's audio is kept except the BCSTM container
 Want your own song instead? tools/make_music_mod.py turns any audio file into a mod for personal use.
 """
 import argparse
+import hashlib
 import json
 import math
 import shutil
@@ -210,6 +211,17 @@ def thumb(pcm, color):
     return im
 
 
+REPO_RAW = "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main"
+
+
+def original_thumb():
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, 31, 31], radius=5, fill=(20, 8, 42, 255), outline=(190, 190, 190, 255))
+    d.text((16, 16), "GAME", font=g.font(9), fill=(230, 230, 230, 255), anchor="mm")
+    return im
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--update-romfs", required=True)
@@ -217,31 +229,42 @@ def main():
     a = ap.parse_args()
     template = bcstm.Template(g.find([a.update_romfs, a.base_romfs], f"audiores/stream/{STREAM}").read_bytes())
     out = ROOT / "store" / "src" / "title-music"
+    assets = ROOT / "store" / "assets" / "title-music"
     shutil.rmtree(out, ignore_errors=True)
+    shutil.rmtree(assets, ignore_errors=True)
+    assets.mkdir(parents=True)
     colors = {"sonar": g.PURPLE, "chiptune": g.GOLD, "harbor": (120, 200, 255), "deep": (255, 120, 160)}
     previews = []
+    choices = [{"id": "original", "name": "Game's own music", "empty": True}]
+    d = out / "options" / "track" / "original"
+    d.mkdir(parents=True)
+    original_thumb().save(d / "thumb.png")
     for key, (name, fn) in TRACKS.items():
         pcm = fn()
+        data = bcstm.build(template, pcm, RATE, loop_start=0)
+        sha = hashlib.sha256(data).hexdigest()
+        fname = f"{key}-{sha[:12]}.bcstm"                     # the hash in the name: a CDN can never serve an older copy
+        (assets / fname).write_bytes(data)
         d = out / "options" / "track" / key
-        (d / "romfs" / "audiores" / "stream").mkdir(parents=True)
-        (d / "romfs" / "audiores" / "stream" / STREAM).write_bytes(bcstm.build(template, pcm, RATE, loop_start=0))
+        d.mkdir(parents=True)
         thumb(pcm, colors[key]).save(d / "thumb.png")
+        choices.append({"id": key, "name": name, "remote": {"path": f"audiores/stream/{STREAM}", "url": f"{REPO_RAW}/store/assets/title-music/{fname}",
+                                                           "sha256": sha, "size": len(data)}})
         previews.append((key, name, pcm))
-        print(key, f"{len(pcm) / RATE:.1f} s")
+        print(key, f"{len(pcm) / RATE:.1f} s, {len(data) / 1e6:.2f} MB")
     (out / "mod.json").write_text(json.dumps({
-        "schema": 1, "id": "title-music", "name": "Title Music", "version": "1.0.0", "author": "Dizcat",
+        "schema": 1, "id": "title-music", "name": "Title Music", "version": "1.1.0", "author": "Dizcat",
         "description": "Pick the music of the title screen (Y on the mod): sonar synthwave, chiptune quest, calm harbor or deep pressure. "
-                       "All tracks are original. For your own song see tools/make_music_mod.py in the repository.",
+                       "A track is only downloaded (about 1 MB) when you pick it. All tracks are original. For your own songs see tools/make_music_mod.py.",
         "game": {"title_ids": ["00040000000D7E00"]}, "tags": ["music", "title"], "icon": 20,
-        "options": [{"id": "track", "name": "Track", "hull": False,
-                     "choices": [{"id": k, "name": v[0]} for k, v in TRACKS.items()]}]}, indent=2) + "\n", encoding="utf-8")
+        "options": [{"id": "track", "name": "Track", "hull": False, "choices": choices}]}, indent=2) + "\n", encoding="utf-8")
     prev = Image.new("RGB", (128, 64), (20, 8, 42))
     dr = ImageDraw.Draw(prev)
     for k, (key, name, pcm) in enumerate(previews):
         th = thumb(pcm, colors[key]).resize((28, 28))
         prev.paste(th, (6 + k * 30, 6), th.getchannel("A"))
     dr.text((8, 40), "TITLE MUSIC", font=g.font(12), fill=(244, 238, 255))
-    dr.text((8, 54), "4 original tracks - pick with Y", font=g.font(8, False), fill=(190, 150, 255))
+    dr.text((8, 54), "4 original tracks, downloaded on pick", font=g.font(8, False), fill=(190, 150, 255))
     prev.paste(Image.new("RGB", (128, 1), g.PURPLE), (0, 63))
     prev.save(out / "preview.png")
     print(out)

@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.4.3",
+  "version": "1.5.0",
   "size": 1459136,
-  "sha256": "fe8582a903acb48b1853f1c69afecac650728f8f7e7bd1fde9b62f2a89481ba9",
-  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.4.3.cia",
-  "notes": "Fix: mods with only options (Title Music) were refused."
+  "sha256": "74f2fa0bd663491dcb9413ad87d43e766d609411f53f66271b168048e46d97f9",
+  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.5.0.cia",
+  "notes": "Choices that download only when picked (Title Music tracks), cover art per choice."
 }

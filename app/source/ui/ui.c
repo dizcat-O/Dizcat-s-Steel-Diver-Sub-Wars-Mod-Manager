@@ -12,6 +12,7 @@
 #include "../core/mjson.h"
 #include "../core/store.h"
 #include "../core/updater.h"
+#include "../core/sha256.h"
 #include "../device/cia.h"
 #include "../device/net.h"
 
@@ -72,7 +73,7 @@ enum { A_NONE = 0, A_REMOVE_MOD, A_RESET_OVERLAY, A_QUIT, A_UPDATE };
 static AppUpdate g_upd;
 
 /* blocking work (network, applying) must not run inside a frame: input only records what to do afterwards */
-enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED, PA_UPDCHECK, PA_UPDCHECK_QUIET };
+enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED, PA_UPDCHECK, PA_UPDCHECK_QUIET, PA_OPT_DL };
 static int pa, pa_act, pa_arg;
 static void pend(int k, int a, int b) { pa = k; pa_act = a; pa_arg = b; }
 
@@ -192,6 +193,8 @@ static void render(void);
 /* ---- mod options: pick a choice and see it on a random submarine ---- */
 static int g_opt_mod, g_opt_o, g_opt_row, g_opt_sub;
 static GxPreview g_opt_thumb[MOD_MAX_CH];
+static int g_opt_cached[MOD_MAX_CH];                /* remote choices already on the SD card */
+static int g_dl_mod, g_dl_o, g_dl_row;                /* the remote choice being fetched after the chooser closed */
 
 static const uint8_t HULL_ANCHOR[36][2] = {
     {126, 145}, {129, 133}, {128, 139}, {124, 145}, {124, 145}, {126, 139},
@@ -217,6 +220,7 @@ static void opt_load(int mi, int o) {
         if (s->read(s->ctx, name, &b, &n) == 0) { gx_pic_load(&g_opt_thumb[c], b, n); free(b); }
     }
     modsrc_close(s);
+    for (int c = 0; c < po->nch && c < MOD_MAX_CH; c++) g_opt_cached[c] = po->ch[c].remote ? mgr_remote_cached(&it->meta, o, c) : 1;
     g_opt_o = o;
     g_opt_row = it->sel[o] >= 0 && it->sel[o] < po->nch ? it->sel[o] : 0;
 }
@@ -390,6 +394,31 @@ static void do_update(void) {
     open_confirm("Updated!", "The new version is installed. Leave the manager now? Open it again from the HOME menu to use the new version.", A_QUIT, 0);
 }
 
+/* a remote choice (a track, say) is only downloaded when the user picks it in the chooser */
+static void opt_download(void) {
+    if (g_dl_mod < 0 || g_dl_mod >= g_mods.n) return;
+    ModItem *mi = &g_mods.items[g_dl_mod];
+    const ModOption *po = &mi->meta.opt[g_dl_o];
+    const ModChoice *pc = &po->ch[g_dl_row];
+    open_progress(pc->name);
+    uint8_t *buf; size_t len;
+    char err[200] = "";
+    if (net_get(pc->rurl, &buf, &len, (size_t)pc->rsize + 4096, net_cb, NULL, err, sizeof err) != 0) { close_progress(); open_message("Download failed", err); return; }
+    char hex[65];
+    sha256_hex(buf, len, hex);
+    if (len != pc->rsize || strcmp(hex, pc->rsha) != 0) { free(buf); close_progress(); open_message("Download refused", "The file does not match the size and hash announced by the store."); return; }
+    char cp[500];
+    mgr_remote_cache_path(&mi->meta, g_dl_o, g_dl_row, cp, sizeof cp);
+    int w = fsu_write_file(cp, buf, len);
+    free(buf);
+    close_progress();
+    if (w != 0) { open_message("Cannot save the file", cp); return; }
+    mi->sel[g_dl_o] = g_dl_row;
+    mi->enabled = 1;
+    g_dirty = 1;
+    say(COL_GOOD, "%s: %s downloaded. Mod on, press START to apply.", po->name, pc->name);
+}
+
 static void remove_mod(int i) {
     if (i < 0 || i >= g_mods.n) return;
     const char *p = g_mods.items[i].path;
@@ -468,6 +497,7 @@ static void run_pending(void) {
     else if (k == PA_CONFIRMED) confirmed(a, b);
     else if (k == PA_UPDCHECK) check_update(0);
     else if (k == PA_UPDCHECK_QUIET) check_update(1);
+    else if (k == PA_OPT_DL) opt_download();
 }
 
 static void request_quit(void) {
@@ -561,7 +591,11 @@ static void update(float dt) {
                 if (tp.py >= 164 && tp.px >= 170 && tp.px < 294) ok = 1;
                 if (tp.py >= 164 && tp.px >= 26 && tp.px < 150) M.closing = 1;
             }
-            if (ok) {
+            if (ok && po->ch[g_opt_row].remote && !g_opt_cached[g_opt_row]) {   /* fetch it only now, after the chooser has closed */
+                g_dl_mod = g_opt_mod; g_dl_o = g_opt_o; g_dl_row = g_opt_row;
+                M.closing = 1;
+                pend(PA_OPT_DL, 0, 0);
+            } else if (ok) {
                 if (mi->sel[g_opt_o] != g_opt_row || !mi->enabled) g_dirty = 1;
                 mi->sel[g_opt_o] = g_opt_row;
                 mi->enabled = 1;                                   /* picking a choice means you want the mod */
@@ -992,7 +1026,9 @@ static void draw_modal(void) {
             int idx = first + r;
             float ry = py + 38 + (float)r * 22;
             if (idx == g_opt_row) gx_rrect(24, ry, 128, 20, 5, COL_ACCENT);
-            gx_text_fit(30, ry + 3, 108, 0.46f, idx == g_opt_row ? RGBA(20, 6, 40, 255) : COL_TEXT, TX_LEFT, po->ch[idx].name);
+            int dl = po->ch[idx].remote && idx < MOD_MAX_CH && !g_opt_cached[idx];
+            gx_text_fit(30, ry + 3, dl ? 84 : 108, 0.46f, idx == g_opt_row ? RGBA(20, 6, 40, 255) : COL_TEXT, TX_LEFT, po->ch[idx].name);
+            if (dl) gx_text(116, ry + 6, 0.34f, idx == g_opt_row ? RGBA(20, 6, 40, 255) : COL_BRASS, TX_LEFT, "download");
             if (idx == mi->sel[g_opt_o]) gx_circle(143, ry + 10, 3, idx == g_opt_row ? RGBA(20, 6, 40, 255) : COL_GOOD);
         }
         gx_rrect(160, py + 38, 136, 118, 8, RGBA(14, 6, 32, 255));
@@ -1067,6 +1103,7 @@ int app_run(void) {
     net_init();
     g_game = game_open();
     fsu_mkdirs(MODS_DIR);
+    mgr_set_download_dir(BASE "/downloads");
     reload_mods();
     if (!g_game) open_message("Game files not found", game_status());
     pend(PA_UPDCHECK_QUIET, 0, 0);

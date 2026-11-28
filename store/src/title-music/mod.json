@@ -2,9 +2,9 @@
   "schema": 1,
   "id": "title-music",
   "name": "Title Music",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Dizcat",
-  "description": "Pick the music of the title screen (Y on the mod): sonar synthwave, chiptune quest, calm harbor or deep pressure. All tracks are original. For your own song see tools/make_music_mod.py in the repository.",
+  "description": "Pick the music of the title screen (Y on the mod): sonar synthwave, chiptune quest, calm harbor or deep pressure. A track is only downloaded (about 1 MB) when you pick it. All tracks are original. For your own songs see tools/make_music_mod.py.",
   "game": {
     "title_ids": [
       "00040000000D7E00"
@@ -22,20 +22,49 @@
       "hull": false,
       "choices": [
         {
+          "id": "original",
+          "name": "Game's own music",
+          "empty": true
+        },
+        {
           "id": "sonar",
-          "name": "Sonar synthwave"
+          "name": "Sonar synthwave",
+          "remote": {
+            "path": "audiores/stream/Title_lr.n.327.dspadpcm.bcstm",
+            "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/title-music/sonar-8e7d963a8c7f.bcstm",
+            "sha256": "8e7d963a8c7f90377f7b81195820302aaae626986fc84af1abf160cf73665932",
+            "size": 1078144
+          }
         },
         {
           "id": "chiptune",
-          "name": "Chiptune quest"
+          "name": "Chiptune quest",
+          "remote": {
+            "path": "audiores/stream/Title_lr.n.327.dspadpcm.bcstm",
+            "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/title-music/chiptune-41d7d63cd076.bcstm",
+            "sha256": "41d7d63cd0766a41e33596ccae36680ce38f37e0ccfa569131d82d37e7c8c6c4",
+            "size": 1026848
+          }
         },
         {
           "id": "harbor",
-          "name": "Calm harbor"
+          "name": "Calm harbor",
+          "remote": {
+            "path": "audiores/stream/Title_lr.n.327.dspadpcm.bcstm",
+            "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/title-music/harbor-0ec34eb1b93e.bcstm",
+            "sha256": "0ec34eb1b93e282ee965b64c8f3c612831bf7b0fbe0b9ce050d66cff6af01320",
+            "size": 998304
+          }
         },
         {
           "id": "deep",
-          "name": "Deep pressure"
+          "name": "Deep pressure",
+          "remote": {
+            "path": "audiores/stream/Title_lr.n.327.dspadpcm.bcstm",
+            "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/title-music/deep-19a0d643eb73.bcstm",
+            "sha256": "19a0d643eb734dd3d70a23fd645c6b677fb3884f1ccf2959ab8d95bded908f94",
+            "size": 1197888
+          }
         }
       ]
     }

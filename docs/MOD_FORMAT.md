@@ -100,3 +100,19 @@ A mod can let the player choose between variants (the app shows them with `Y` on
 * `tools/gen_emblem_mods.py` and `tools/gen_title_music.py` build the two store mods that use options.
 * Your own song: `tools/make_music_mod.py "song.mp3" --name "..." --update-romfs ... --base-romfs ...` makes a personal mod folder for
   `sd:/3ds/SDSWModManager/mods/` (needs ffmpeg). Do not publish songs you did not write.
+
+### Choices that are downloaded on demand, or empty
+
+A choice does not have to ship its files inside the mod:
+
+```json
+{ "id": "original", "name": "Game's own music", "empty": true }
+{ "id": "sonar", "name": "Sonar synthwave",
+  "remote": { "path": "audiores/stream/Title_lr.n.327.dspadpcm.bcstm", "url": "https://.../sonar-8e7d963a8c7f.bcstm",
+              "sha256": "...", "size": 1078144 } }
+```
+
+* `empty`: the choice adds nothing (the game's own files stay).
+* `remote`: one file, fetched only when the user picks the choice in the chooser (the mod itself stays tiny). The app checks size and
+  SHA-256, keeps it in `3ds/SDSWModManager/downloads/` and writes it to `path` of the overlay when the mods are applied. Put the hash in
+  the file name so a CDN can never serve an older copy. Applying a mod whose chosen remote file is not downloaded yet fails with a clear message.

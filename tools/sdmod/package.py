@@ -88,7 +88,14 @@ class Mod:
             for c in o["choices"]:
                 if not ID_RE.match(str(c.get("id", ""))) or not c.get("name"):
                     raise ModError("mod.json: bad choice (id, name)")
-                if not any(n.startswith(f"options/{o['id']}/{c['id']}/") for n in self.names):
+                rem = c.get("remote")
+                if rem is not None:
+                    ok = (isinstance(rem, dict) and str(rem.get("url", "")).startswith("https://") and re.fullmatch(r"[0-9a-f]{64}", str(rem.get("sha256", "")))
+                          and isinstance(rem.get("size"), int) and 0 < rem["size"] <= 32 * 1024 * 1024 and isinstance(rem.get("path"), str))
+                    if not ok:
+                        raise ModError(f"option {o['id']}/{c['id']}: a remote choice needs url (https), sha256, size and path")
+                    _safe_rel(rem["path"])
+                elif not c.get("empty") and not any(n.startswith(f"options/{o['id']}/{c['id']}/") for n in self.names):
                     raise ModError(f"option {o['id']}/{c['id']} has no files")
         if len(m.get("options", [])) > 3:
             raise ModError("mod.json: at most 3 options")
@@ -120,6 +127,9 @@ class Mod:
         written = []
         for o in self.manifest.get("options", []):
             pick = (choices or {}).get(o["id"], o["choices"][0]["id"])
+            chosen = next((c for c in o["choices"] if c["id"] == pick), o["choices"][0])
+            if chosen.get("remote") or chosen.get("empty"):
+                continue                                              # downloaded by the app / nothing to add
             prefix = f"options/{o['id']}/{pick}/romfs/"
             for n in self.names:
                 if n.startswith(prefix):

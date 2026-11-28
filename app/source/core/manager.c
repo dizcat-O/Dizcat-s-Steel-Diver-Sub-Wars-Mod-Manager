@@ -4,6 +4,7 @@
 #include "mjson.h"
 #include "patch.h"
 #include "amx.h"
+#include "sha256.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +14,22 @@ char **g_state_files, **g_state_owners;
 int g_state_nfiles;
 
 static void seterr(char *err, size_t n, const char *fmt, const char *a) { if (err && n) snprintf(err, n, fmt, a); }
+static int safe_name(const char *n);
+static int is_hex64(const char *s) { if (strlen(s) != 64) return 0; for (; *s; s++) if (!((*s >= '0' && *s <= '9') || (*s >= 'a' && *s <= 'f'))) return 0; return 1; }
+
+static char g_dl_dir[300] = "downloads";
+void mgr_set_download_dir(const char *dir) { snprintf(g_dl_dir, sizeof g_dl_dir, "%s", dir); }
+void mgr_remote_cache_path(const ModMeta *m, int o, int c, char *out, size_t n) {
+    snprintf(out, n, "%s/%s_%s_%s_%.12s.bin", g_dl_dir, m->id, m->opt[o].id, m->opt[o].ch[c].id, m->opt[o].ch[c].rsha);
+}
+int mgr_remote_cached(const ModMeta *m, int o, int c) {
+    char p[500];
+    uint8_t *b; size_t len;
+    mgr_remote_cache_path(m, o, c, p, sizeof p);
+    if (fsu_read_file(p, &b, &len) != 0) return 0;
+    free(b);
+    return len == m->opt[o].ch[c].rsize;
+}
 
 /* ------------------------------------------------------------------ metadata + validation */
 
@@ -91,6 +108,19 @@ int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
                 copy_field(pc->id, sizeof pc->id, chs->items[c], "id");
                 copy_field(pc->name, sizeof pc->name, chs->items[c], "name");
                 if (!id_ok(pc->id) || !pc->name[0]) { seterr(err, errsz, "%s", "mod.json: bad choice (id, name)"); goto out; }
+                pc->empty = json_bool(json_get(chs->items[c], "empty"), 0);
+                const JVal *rm = json_get(chs->items[c], "remote");
+                if (rm && rm->t == J_OBJ) {
+                    const JVal *rz = json_get(rm, "size");
+                    pc->remote = 1;
+                    copy_field(pc->rpath, sizeof pc->rpath, rm, "path");
+                    copy_field(pc->rurl, sizeof pc->rurl, rm, "url");
+                    copy_field(pc->rsha, sizeof pc->rsha, rm, "sha256");
+                    pc->rsize = (rz && rz->t == J_NUM && rz->num > 0 && rz->num <= 32.0 * 1024 * 1024) ? (uint32_t)rz->num : 0;
+                    if (strncmp(pc->rurl, "https://", 8) != 0 || !is_hex64(pc->rsha) || !pc->rsize || !pc->rpath[0] || !safe_name(pc->rpath)) {
+                        seterr(err, errsz, "%s", "mod.json: a remote choice needs an https url, a sha256, a size and a safe path"); goto out;
+                    }
+                }
                 po->nch++;
             }
             m->nopt++;
@@ -227,7 +257,7 @@ int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz) {
             snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", m.opt[o].id, m.opt[o].ch[c].id);
             s->list(s->ctx, prefix, &names, &n);
             for (int i = 0; i < n; i++) if (!safe_name(names[i])) { seterr(err, errsz, "unsafe path in mod: %s", names[i]); rc = -1; }
-            if (rc == 0 && n == 0) { if (err && errsz) snprintf(err, errsz, "option %s / %s has no files", m.opt[o].id, m.opt[o].ch[c].id); rc = -1; }
+            if (rc == 0 && n == 0 && !m.opt[o].ch[c].remote && !m.opt[o].ch[c].empty) { if (err && errsz) snprintf(err, errsz, "option %s / %s has no files", m.opt[o].id, m.opt[o].ch[c].id); rc = -1; }
             names_free(names, n);
         }
     if (rc == 0 && nr == 0 && npj == 0 && m.nopt == 0) { seterr(err, errsz, "%s", "a mod needs romfs/ files, patches/*.json or options"); rc = -1; }
@@ -263,8 +293,33 @@ static int build_mod(ModSrc *s, const ModItem *it, GameFs *g, const char *out_ro
     int nr, np, rc = 0;
     for (int o = 0; o < m->nopt && rc == 0; o++) {          /* the files of the chosen choice of every option */
         int k = it->sel[o] >= 0 && it->sel[o] < m->opt[o].nch ? it->sel[o] : 0;
+        const ModChoice *ch = &m->opt[o].ch[k];
+        if (ch->remote) {                                            /* downloaded earlier from the chooser, checked again here */
+            char cp[500], dst[700];
+            uint8_t *b; size_t len;
+            mgr_remote_cache_path(m, o, k, cp, sizeof cp);
+            if (fsu_read_file(cp, &b, &len) != 0) {
+                if (err && errsz) snprintf(err, errsz, "%s: '%s' is not downloaded yet. Open the mod with Y and choose it.", m->name, ch->name);
+                rc = -1;
+            } else {
+                char hex[65];
+                sha256_hex(b, len, hex);
+                if (len != ch->rsize || strcmp(hex, ch->rsha) != 0) {
+                    fsu_remove(cp);
+                    if (err && errsz) snprintf(err, errsz, "%s: the download of '%s' was damaged. Open the mod with Y and choose it again.", m->name, ch->name);
+                    rc = -1;
+                } else {
+                    snprintf(dst, sizeof dst, "%s/%s", out_root, ch->rpath);
+                    if (fsu_write_file(dst, b, len) != 0) { seterr(err, errsz, "cannot write %s", ch->rpath); rc = -1; }
+                    else fs_set(written, ch->rpath, m->id);
+                }
+                free(b);
+            }
+            continue;
+        }
+        if (ch->empty) continue;
         char prefix[200];
-        snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", m->opt[o].id, m->opt[o].ch[k].id);
+        snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", m->opt[o].id, ch->id);
         rc = copy_tree(s, prefix, m->id, out_root, written, err, errsz);
     }
     s->list(s->ctx, "romfs/", &romfs, &nr);

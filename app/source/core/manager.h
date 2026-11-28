@@ -35,7 +35,13 @@ void gamefs_close(GameFs *g);
 /* options of a mod (docs/MOD_FORMAT.md): the user picks one choice per option, its files options/<opt>/<choice>/romfs/ are added */
 #define MOD_MAX_OPT 3
 #define MOD_MAX_CH 12
-typedef struct { char id[24], name[40]; } ModChoice;
+/* a choice brings files (options/<opt>/<choice>/romfs/), nothing ("empty": the game's own files), or one file downloaded on demand ("remote") */
+typedef struct {
+    char id[24], name[40];
+    int empty, remote;
+    char rpath[120], rurl[240], rsha[72];         /* remote: romfs path to write, https url, sha256 */
+    uint32_t rsize;
+} ModChoice;
 typedef struct { char id[24], name[40]; int nch, on_hull; ModChoice ch[MOD_MAX_CH]; } ModOption;      /* on_hull: the chooser draws the picture on a submarine */
 typedef struct { char id[64], name[96], version[24], author[64], desc[256]; int icon; int nopt; ModOption opt[MOD_MAX_OPT]; } ModMeta;       /* icon: game sub icon 0..35, -1 = pick from the id */
 
@@ -52,6 +58,10 @@ typedef struct {
 typedef struct { ModItem *items; int n, cap; } ModList;
 
 int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz);
+/* downloaded remote choices live in <dir>/<mod>_<option>_<choice>_<hash>.bin; the app sets the folder once */
+void mgr_set_download_dir(const char *dir);
+void mgr_remote_cache_path(const ModMeta *m, int opt, int choice, char *out, size_t n);
+int mgr_remote_cached(const ModMeta *m, int opt, int choice);          /* 1 = present with the right size */
 int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz);      /* g != NULL: patches are dry-run against the game files */
 
 /* mods folder + state file -> list (valid or not), enabled flags and order restored from the state */
