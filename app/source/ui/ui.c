@@ -28,14 +28,15 @@
 
 enum { TAB_MODS = 0, TAB_STORE, TAB_TOOLS, NTABS };
 static const char *const TAB_NAMES[NTABS] = { "Mods", "Store", "Tools" };
-enum { T_APPLY = 0, T_ALLOFF, T_REFRESH, T_UPDATE, T_LOCAL, T_RESET, T_ABOUT, NTOOLS };
-static const char *const TOOL_NAMES[NTOOLS] = { "Apply mods now", "Turn all mods off", "Refresh the store", "Check for app updates", "Add a local store (PC)", "Reset the overlay folder", "Game files and about" };
+enum { T_APPLY = 0, T_ALLOFF, T_REFRESH, T_UPDATE, T_LOCAL, T_PERSONAL, T_RESET, T_ABOUT, NTOOLS };
+static const char *const TOOL_NAMES[NTOOLS] = { "Apply mods now", "Turn all mods off", "Refresh the store", "Check for app updates", "Add a local store (PC)", "Add my personal store", "Reset the overlay folder", "Game files and about" };
 static const char *const TOOL_HINTS[NTOOLS] = {
     "Rebuild the Luma romfs overlay from the enabled mods. Needed after every change (START does the same).",
     "Disable every mod and remove their files from the overlay: the game is back to normal.",
     "Download the community store list again.",
     "Look for a newer version of this app and install it. The app also checks by itself when it starts.",
     "Add a store served by a PC on your Wi-Fi (tools/serve_local_store.py): type the PC's address, e.g. 192.168.1.20. Type clear to remove them.",
+    "One tap: adds the personal store (the music mod with its songs). Songs are downloaded here, on the console, when you pick them.",
     "Delete EVERYTHING in luma/titles/" TITLE_ID "/romfs, also files that were not put there by this app.",
     "Dizcat's SDSW Mod Manager v" APP_VERSION ", GPL-3.0. Mods are applied with Luma3DS LayeredFS to the romfs of Steel Diver: Sub Wars.",
 };
@@ -75,7 +76,7 @@ enum { A_NONE = 0, A_REMOVE_MOD, A_RESET_OVERLAY, A_QUIT, A_UPDATE };
 static AppUpdate g_upd;
 
 /* blocking work (network, applying) must not run inside a frame: input only records what to do afterwards */
-enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED, PA_UPDCHECK, PA_UPDCHECK_QUIET, PA_OPT_DL, PA_LOCAL };
+enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED, PA_UPDCHECK, PA_UPDCHECK_QUIET, PA_OPT_DL, PA_LOCAL, PA_PERSONAL };
 static int pa, pa_act, pa_arg;
 static void pend(int k, int a, int b) { pa = k; pa_act = a; pa_arg = b; }
 
@@ -364,6 +365,21 @@ static void fetch_store(void) {
     say(COL_GOOD, "%d mod(s) in the store%s", g_store.n, main_ok || !ns ? "" : " (community store unreachable)");
 }
 
+#define PERSONAL_STORE_URL "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/personal/index.json"
+
+static void add_source(const char *url) {
+    char srcs[4][200];
+    int ns = read_sources(srcs);
+    for (int i = 0; i < ns; i++) if (!strcmp(srcs[i], url)) { say(COL_DIM, "Already in the list"); fetch_store(); return; }
+    if (ns >= 4) { open_message("Too many local stores", "At most 4. Type clear to remove them all first."); return; }
+    char out[1000] = "";
+    for (int i = 0; i < ns; i++) { size_t l = strlen(out); snprintf(out + l, sizeof out - l, "%s\n", srcs[i]); }
+    { size_t l = strlen(out); snprintf(out + l, sizeof out - l, "%s\n", url); }
+    if (fsu_write_file(SOURCES_FILE, (const uint8_t *)out, strlen(out)) != 0) { open_message("Cannot save the list", SOURCES_FILE); return; }
+    say(COL_GOOD, "Local store added: %s", url);
+    fetch_store();
+}
+
 static void add_local_store(void) {
     SwkbdState sw;
     char in[120] = "";
@@ -383,16 +399,7 @@ static void add_local_store(void) {
         open_message("Not an address I can use", "Type the address of your PC on your Wi-Fi, like 192.168.1.20 (10.x.x.x, 172.16-31.x.x or 192.168.x.x), or an https:// link.");
         return;
     }
-    char srcs[4][200];
-    int ns = read_sources(srcs);
-    for (int i = 0; i < ns; i++) if (!strcmp(srcs[i], url)) { say(COL_DIM, "Already in the list"); fetch_store(); return; }
-    if (ns >= 4) { open_message("Too many local stores", "At most 4. Type clear to remove them all first."); return; }
-    char out[1000] = "";
-    for (int i = 0; i < ns; i++) { size_t l = strlen(out); snprintf(out + l, sizeof out - l, "%s\n", srcs[i]); }
-    { size_t l = strlen(out); snprintf(out + l, sizeof out - l, "%s\n", url); }
-    if (fsu_write_file(SOURCES_FILE, (const uint8_t *)out, strlen(out)) != 0) { open_message("Cannot save the list", SOURCES_FILE); return; }
-    say(COL_GOOD, "Local store added: %s", url);
-    fetch_store();
+    add_source(url);
 }
 
 static void install_store(int i) {
@@ -519,6 +526,7 @@ static void run_tool(int t) {
         case T_REFRESH: fetch_store(); break;
         case T_UPDATE: pend(PA_UPDCHECK, 0, 0); break;
         case T_LOCAL: pend(PA_LOCAL, 0, 0); break;
+        case T_PERSONAL: pend(PA_PERSONAL, 0, 0); break;
         case T_RESET: open_confirm("Reset the overlay", "This deletes every file in the game's Luma romfs folder, including files not made by this app. Continue?", A_RESET_OVERLAY, 0); break;
         case T_ABOUT: {
             char t2[400];
@@ -575,6 +583,7 @@ static void run_pending(void) {
     else if (k == PA_UPDCHECK_QUIET) check_update(1);
     else if (k == PA_OPT_DL) opt_download();
     else if (k == PA_LOCAL) add_local_store();
+    else if (k == PA_PERSONAL) add_source(PERSONAL_STORE_URL);
 }
 
 static void request_quit(void) {
