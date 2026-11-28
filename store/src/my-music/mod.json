@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "my-music",
   "name": "My Music",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "me",
   "description": "Pick the music of the title screen (Y on the mod). A song is downloaded only when you pick it.",
   "game": {
@@ -44,6 +44,16 @@
             "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/my-music/underground-theme-d5d189cac340.bcstm",
             "sha256": "d5d189cac3406f04bee4813159b85655697d0098368acc14a377934c19fdb971",
             "size": 1346496
+          }
+        },
+        {
+          "id": "title-screen",
+          "name": "Title Screen",
+          "remote": {
+            "path": "audiores/stream/Title_lr.n.327.dspadpcm.bcstm",
+            "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/my-music/title-screen-8d03136aa046.bcstm",
+            "sha256": "8d03136aa046739a703b9f3342e09fde3a1d04fd62357d57578a3fb496078b47",
+            "size": 4005152
           }
         }
       ]
