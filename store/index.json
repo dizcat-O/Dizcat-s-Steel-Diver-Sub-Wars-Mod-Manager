@@ -22,7 +22,7 @@
     {
       "id": "my-music",
       "name": "My Music",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "author": "me",
       "description": "Pick the music of the title screen (Y on the mod). A song is downloaded only when you pick it.",
       "tags": [
@@ -30,8 +30,8 @@
         "title"
       ],
       "icon": 20,
-      "size": 12922,
-      "sha256": "5c4c6d6458247c05fe6dd9b2c3c6eff21a73770305bbc72f1a110a4b07f19745",
+      "size": 15175,
+      "sha256": "f14f442c71a1ca4ffb85e55126a9f8a3b46a1c191a61da6b147f514a00a316ab",
       "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/my-music.sdmod",
       "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/my-music.t3x"
     },
