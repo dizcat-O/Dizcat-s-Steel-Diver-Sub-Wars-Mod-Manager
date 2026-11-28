@@ -3,6 +3,6 @@
   "version": "1.4.3",
   "size": 1459136,
   "sha256": "fe8582a903acb48b1853f1c69afecac650728f8f7e7bd1fde9b62f2a89481ba9",
-  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager.cia",
-  "notes": "Fix: mods that only have options (Title Music) were refused."
+  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.4.3.cia",
+  "notes": "Fix: mods with only options (Title Music) were refused."
 }

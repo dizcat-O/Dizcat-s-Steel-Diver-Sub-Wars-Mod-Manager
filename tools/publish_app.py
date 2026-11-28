@@ -14,7 +14,7 @@ RAW = "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-
 mk = (ROOT / "app" / "Makefile").read_text()
 ver = ".".join(re.search(rf"VERSION_{p}\s*:=\s*(\d+)", mk).group(1) for p in ("MAJOR", "MINOR", "MICRO"))
 cia = ROOT / "app" / "SDSW-Mod-Manager.cia"
-dst = ROOT / "store" / "app" / "SDSW-Mod-Manager.cia"
+dst = ROOT / "store" / "app" / f"SDSW-Mod-Manager-{ver}.cia"      # a new file name per release: the CDN caches each URL for minutes
 dst.parent.mkdir(parents=True, exist_ok=True)
 elf = ROOT / "app/SDSW-Mod-Manager.elf"
 if elf.is_file() and ("v" + ver).encode() not in elf.read_bytes() and ver.encode() not in elf.read_bytes():
@@ -22,6 +22,8 @@ if elf.is_file() and ("v" + ver).encode() not in elf.read_bytes() and ver.encode
 shutil.copyfile(cia, dst)
 data = dst.read_bytes()
 manifest = {"schema": 1, "version": ver, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
-            "url": RAW + "store/app/SDSW-Mod-Manager.cia", "notes": sys.argv[1] if len(sys.argv) > 1 else ""}
+            "url": RAW + f"store/app/SDSW-Mod-Manager-{ver}.cia", "notes": sys.argv[1] if len(sys.argv) > 1 else ""}
 (ROOT / "store" / "app.json").write_text(json.dumps(manifest, indent=2) + "\n", newline="\n")
+for old in sorted(dst.parent.glob("SDSW-Mod-Manager*.cia"), key=lambda f: f.stat().st_mtime)[:-2]:
+    old.unlink()                                                     # keep this release and the previous one
 print("published", ver, len(data), "bytes")
