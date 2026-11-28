@@ -1,9 +1,11 @@
-"""Turn any audio file into a title screen music mod for your own console (personal use).
+"""Turn your own audio files into a title screen music mod (personal use).
 
-  python tools/make_music_mod.py "my song.mp3" --name "My title theme" --update-romfs <dir> --base-romfs <dir> [--out <folder>] [--seconds 120]
+  one song:    python tools/make_music_mod.py "song.mp3" --name "My title theme" --update-romfs <dir> --base-romfs <dir>
+  many songs:  python tools/make_music_mod.py a.mp3 b.ogg c.flac --name "My music" --update-romfs <dir> --base-romfs <dir>
 
-The result is a mod folder (mod.json + the stream the game plays). Copy it to  sd:/3ds/SDSWModManager/mods/<id>/  and switch it on in
-the Mod Manager. Needs ffmpeg (decodes mp3 / ogg / flac / wav / m4a ...). The game's title music is stereo; the song loops from the start.
+With several files the mod has a "Track" option: press Y on the mod in the Mod Manager to pick the song. Copy the resulting folder to
+sd:/3ds/SDSWModManager/mods/<id>/ and switch the mod on. Needs ffmpeg (mp3, ogg, flac, wav, m4a ...) and tex3ds (devkitPro) for the
+chooser pictures. The game's title music is stereo and loops from the start (or from --loop-start seconds).
 Songs you did not make are your own business: do not publish them in the community store.
 """
 import argparse
@@ -15,10 +17,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from sdmod import bcstm  # noqa: E402
+from sdmod import bcstm, preview  # noqa: E402
 
 RATE = 32728
 STREAM = "Title_lr.n.327.dspadpcm.bcstm"
@@ -32,38 +35,75 @@ def find(roms, rel):
     sys.exit(f"game file not found: {rel}")
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("audio")
-    ap.add_argument("--name", default="My title theme")
-    ap.add_argument("--update-romfs", required=True)
-    ap.add_argument("--base-romfs", required=True)
-    ap.add_argument("--out")
-    ap.add_argument("--seconds", type=float, default=0, help="keep only the first N seconds (0 = whole file)")
-    ap.add_argument("--loop-start", type=float, default=0, help="second where the loop starts again")
-    a = ap.parse_args()
-    cmd = ["ffmpeg", "-v", "error", "-i", a.audio, "-ac", "2", "-ar", str(RATE), "-f", "s16le"]
-    if a.seconds:
-        cmd[3:3] = ["-t", str(a.seconds)]
-    cmd.append("-")
+def decode(path, seconds):
+    cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(RATE), "-f", "s16le", "-"]
+    if seconds:
+        cmd[3:3] = ["-t", str(seconds)]
     raw = subprocess.run(cmd, check=True, capture_output=True).stdout
     pcm = np.frombuffer(raw, dtype=np.int16).reshape(-1, 2)
     if len(pcm) < RATE:
-        sys.exit("the audio is shorter than one second")
+        sys.exit(f"{path}: shorter than one second")
+    return pcm
+
+
+def slug(text, fallback):
+    s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40]
+    return s if len(s) >= 2 else fallback
+
+
+def thumb(pcm):
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, 31, 31], radius=5, fill=(20, 8, 42, 255), outline=(182, 116, 255, 255))
+    mono = np.abs(pcm[:, 0].astype(float))
+    step = max(1, len(mono) // 28)
+    for x in range(28):
+        seg = mono[x * step:(x + 1) * step]
+        h = int(min(12, seg.mean() / 9000.0 * 12)) + 1
+        d.line([2 + x, 16 - h, 2 + x, 16 + h], fill=(182, 116, 255, 255))
+    return im
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("audio", nargs="+")
+    ap.add_argument("--name", default="My title music")
+    ap.add_argument("--update-romfs", required=True)
+    ap.add_argument("--base-romfs", required=True)
+    ap.add_argument("--out")
+    ap.add_argument("--seconds", type=float, default=0, help="keep only the first N seconds of each file (0 = whole file)")
+    ap.add_argument("--loop-start", type=float, default=0, help="second where the loop starts again")
+    a = ap.parse_args()
     template = bcstm.Template(find([a.update_romfs, a.base_romfs], f"audiores/stream/{STREAM}").read_bytes())
-    data = bcstm.build(template, pcm, RATE, loop_start=int(a.loop_start * RATE) // 14 * 14)
-    mid = re.sub(r"[^a-z0-9]+", "-", a.name.lower()).strip("-")[:40] or "my-music"
-    if len(mid) < 2:
-        mid = "my-music"
+    mid = slug(a.name, "my-music")
     out = Path(a.out) if a.out else Path(mid)
     shutil.rmtree(out, ignore_errors=True)
-    (out / "romfs" / "audiores" / "stream").mkdir(parents=True)
-    (out / "romfs" / "audiores" / "stream" / STREAM).write_bytes(data)
-    (out / "mod.json").write_text(json.dumps({
-        "schema": 1, "id": mid, "name": a.name, "version": "1.0.0", "author": "me",
-        "description": f"Title screen music: {Path(a.audio).name} ({len(pcm) / RATE:.0f} s).",
-        "game": {"title_ids": ["00040000000D7E00"]}, "tags": ["music", "title"], "icon": 20}, indent=2) + "\n", encoding="utf-8")
-    print(f"{out}  ({len(pcm) / RATE:.1f} s, {len(data) / 1e6:.2f} MB)  -> copy to sd:/3ds/SDSWModManager/mods/{mid}/")
+    loop = int(a.loop_start * RATE) // 14 * 14
+    tracks = []
+    for n, f in enumerate(a.audio):
+        pcm = decode(f, a.seconds)
+        data = bcstm.build(template, pcm, RATE, loop_start=loop)
+        tid = slug(Path(f).stem, f"track-{n + 1}")
+        while any(t[0] == tid for t in tracks):
+            tid += "-x"
+        tracks.append((tid, Path(f).stem[:38], pcm, data))
+        print(f"{Path(f).name}: {len(pcm) / RATE:.1f} s, {len(data) / 1e6:.2f} MB")
+    meta = {"schema": 1, "id": mid, "name": a.name, "version": "1.0.0", "author": "me",
+            "description": "Title screen music from my own audio files.", "game": {"title_ids": ["00040000000D7E00"]},
+            "tags": ["music", "title"], "icon": 20}
+    if len(tracks) == 1:
+        d = out / "romfs" / "audiores" / "stream"
+        d.mkdir(parents=True)
+        (d / STREAM).write_bytes(tracks[0][3])
+    else:
+        for tid, name, pcm, data in tracks:
+            d = out / "options" / "track" / tid
+            (d / "romfs" / "audiores" / "stream").mkdir(parents=True)
+            (d / "romfs" / "audiores" / "stream" / STREAM).write_bytes(data)
+            (d / "thumb.t3x").write_bytes(preview.to_t3x(thumb(pcm), "rgba8888"))
+        meta["options"] = [{"id": "track", "name": "Track", "hull": False, "choices": [{"id": t[0], "name": t[1]} for t in tracks]}]
+    (out / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    print(f"{out}  -> copy to sd:/3ds/SDSWModManager/mods/{mid}/")
 
 
 if __name__ == "__main__":
