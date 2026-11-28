@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.5.0",
-  "size": 1459136,
-  "sha256": "74f2fa0bd663491dcb9413ad87d43e766d609411f53f66271b168048e46d97f9",
-  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.5.0.cia",
-  "notes": "Choices that download only when picked (Title Music tracks), cover art per choice."
+  "version": "1.6.0",
+  "size": 1463232,
+  "sha256": "31afbb8f3f6d62ea008cd02161dce0993de93dcf561a34e994d27b3dbdb697a0",
+  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.6.0.cia",
+  "notes": "Local stores: add your PC (Tools) and install your own mods over Wi-Fi."
 }

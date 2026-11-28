@@ -13,6 +13,7 @@
 #include "../core/store.h"
 #include "../core/updater.h"
 #include "../core/sha256.h"
+#include "../core/urlcheck.h"
 #include "../device/cia.h"
 #include "../device/net.h"
 
@@ -27,13 +28,14 @@
 
 enum { TAB_MODS = 0, TAB_STORE, TAB_TOOLS, NTABS };
 static const char *const TAB_NAMES[NTABS] = { "Mods", "Store", "Tools" };
-enum { T_APPLY = 0, T_ALLOFF, T_REFRESH, T_UPDATE, T_RESET, T_ABOUT, NTOOLS };
-static const char *const TOOL_NAMES[NTOOLS] = { "Apply mods now", "Turn all mods off", "Refresh the store", "Check for app updates", "Reset the overlay folder", "Game files and about" };
+enum { T_APPLY = 0, T_ALLOFF, T_REFRESH, T_UPDATE, T_LOCAL, T_RESET, T_ABOUT, NTOOLS };
+static const char *const TOOL_NAMES[NTOOLS] = { "Apply mods now", "Turn all mods off", "Refresh the store", "Check for app updates", "Add a local store (PC)", "Reset the overlay folder", "Game files and about" };
 static const char *const TOOL_HINTS[NTOOLS] = {
     "Rebuild the Luma romfs overlay from the enabled mods. Needed after every change (START does the same).",
     "Disable every mod and remove their files from the overlay: the game is back to normal.",
     "Download the community store list again.",
     "Look for a newer version of this app and install it. The app also checks by itself when it starts.",
+    "Add a store served by a PC on your Wi-Fi (tools/serve_local_store.py): type the PC's address, e.g. 192.168.1.20. Type clear to remove them.",
     "Delete EVERYTHING in luma/titles/" TITLE_ID "/romfs, also files that were not put there by this app.",
     "Dizcat's SDSW Mod Manager v" APP_VERSION ", GPL-3.0. Mods are applied with Luma3DS LayeredFS to the romfs of Steel Diver: Sub Wars.",
 };
@@ -73,7 +75,7 @@ enum { A_NONE = 0, A_REMOVE_MOD, A_RESET_OVERLAY, A_QUIT, A_UPDATE };
 static AppUpdate g_upd;
 
 /* blocking work (network, applying) must not run inside a frame: input only records what to do afterwards */
-enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED, PA_UPDCHECK, PA_UPDCHECK_QUIET, PA_OPT_DL };
+enum { PA_NONE = 0, PA_PRIMARY, PA_APPLY, PA_FETCH, PA_CONFIRMED, PA_UPDCHECK, PA_UPDCHECK_QUIET, PA_OPT_DL, PA_LOCAL };
 static int pa, pa_act, pa_arg;
 static void pend(int k, int a, int b) { pa = k; pa_act = a; pa_arg = b; }
 
@@ -280,45 +282,116 @@ static int net_cb(void *ctx, double got, double total) {
     return (hidKeysDown() & KEY_B) ? 1 : 0;
 }
 
+/* ---- local stores: a list of index urls (https, or http on a private network address) the user added, one per line */
+#define SOURCES_FILE BASE "/sources.txt"
+
+static int read_sources(char urls[4][200]) {
+    uint8_t *b; size_t n;
+    int cnt = 0;
+    if (fsu_read_file(SOURCES_FILE, &b, &n) != 0) return 0;
+    char *text = (char *)malloc(n + 1);
+    if (!text) { free(b); return 0; }
+    memcpy(text, b, n); text[n] = 0; free(b);
+    for (char *line = strtok(text, "\r\n"); line && cnt < 4; line = strtok(NULL, "\r\n")) {
+        while (*line == ' ' || *line == '\t') line++;
+        if (!*line || *line == '#' || strlen(line) >= 200 || !url_allowed(line, 1)) continue;
+        snprintf(urls[cnt++], 200, "%s", line);
+    }
+    free(text);
+    return cnt;
+}
+
+static int lan_host_listed(const char *url) {                      /* a LAN address is only used if the user typed it as a store */
+    char srcs[4][200], h1[64], h2[64];
+    int ns = read_sources(srcs);
+    if (url_host(url, h1, sizeof h1) != 0) return 0;
+    for (int i = 0; i < ns; i++) if (url_host(srcs[i], h2, sizeof h2) == 0 && !strcmp(h1, h2)) return 1;
+    return 0;
+}
+
 static void fetch_store(void) {
     open_progress("Contacting the store");
     uint8_t *buf; size_t len;
     char err[160] = "";
+    char srcs[4][200];
+    int ns = read_sources(srcs);
     store_free(&g_store);
-    if (net_get(STORE_INDEX_URL, &buf, &len, 1024 * 1024, net_cb, NULL, err, sizeof err) != 0) {
+    int main_ok = net_get(STORE_INDEX_URL, &buf, &len, 1024 * 1024, net_cb, NULL, err, sizeof err) == 0;
+    if (main_ok) {
+        if (store_parse((const char *)buf, len, &g_store, err, sizeof err) != 0) {
+            main_ok = 0;
+            if (!ns) { g_store_state = 2; snprintf(g_store_err, sizeof g_store_err, "%s", err); close_progress(); open_message("The store list is not valid", err); free(buf); return; }
+        }
+        free(buf);
+    } else if (!ns) {
         g_store_state = 2;
         snprintf(g_store_err, sizeof g_store_err, "%s", err);
         close_progress();
         open_message("The store could not be reached", err);
         return;
     }
-    if (store_parse((const char *)buf, len, &g_store, err, sizeof err) != 0) {
-        g_store_state = 2;
-        snprintf(g_store_err, sizeof g_store_err, "%s", err);
-        close_progress();
-        open_message("The store list is not valid", err);
-    } else {
-        g_store_state = 1;
-        g_sel[TAB_STORE] = 0;
-        for (int i = 0; i < 64; i++) gx_preview_free(&g_store_prev[i]);
-        for (int i = 0; i < g_store.n && i < 64; i++) {        /* the small pictures, one by one */
-            if (!g_store.e[i].preview[0]) continue;
-            snprintf(M.detail, sizeof M.detail, "%s", g_store.e[i].name);
-            M.frac = (float)i / (float)g_store.n;
-            render();
-            uint8_t *pb; size_t pl;
-            char perr[100], cpath[300];                         /* previews are cached on the SD card, keyed by the package hash */
-            snprintf(cpath, sizeof cpath, "%s/cache/%s_%.12s.t3x", BASE, g_store.e[i].id, g_store.e[i].sha256);
-            if (fsu_read_file(cpath, &pb, &pl) == 0) { gx_preview_load(&g_store_prev[i], pb, pl); free(pb); continue; }
-            if (net_get(g_store.e[i].preview, &pb, &pl, 40000, NULL, NULL, perr, sizeof perr) == 0) {
-                if (gx_preview_load(&g_store_prev[i], pb, pl) == 0) fsu_write_file(cpath, pb, pl);
-                free(pb);
-            }
+    for (int i = 0; i < ns; i++) {                                  /* local stores, merged after the community store */
+        char e2[120] = "";
+        uint8_t *sb; size_t sl;
+        snprintf(M.detail, sizeof M.detail, "%s", srcs[i]);
+        render();
+        if (net_get(srcs[i], &sb, &sl, 1024 * 1024, net_cb, NULL, e2, sizeof e2) == 0) {
+            StoreList more;
+            if (store_parse_ex((const char *)sb, sl, &more, e2, sizeof e2, 1) == 0) store_append(&g_store, &more, 48);
+            free(sb);
+        } else {
+            say(COL_BRASS, "Local store not reachable: %s", srcs[i]);
         }
-        close_progress();
-        say(COL_GOOD, "%d mod(s) in the store", g_store.n);
     }
-    free(buf);
+    g_store_state = 1;
+    g_sel[TAB_STORE] = 0;
+    for (int i = 0; i < 64; i++) gx_preview_free(&g_store_prev[i]);
+    for (int i = 0; i < g_store.n && i < 64; i++) {                /* the small pictures, one by one */
+        if (!g_store.e[i].preview[0]) continue;
+        snprintf(M.detail, sizeof M.detail, "%s", g_store.e[i].name);
+        M.frac = (float)i / (float)g_store.n;
+        render();
+        uint8_t *pb; size_t pl;
+        char perr[100], cpath[300];                                 /* previews are cached on the SD card, keyed by the package hash */
+        snprintf(cpath, sizeof cpath, "%s/cache/%s_%.12s.t3x", BASE, g_store.e[i].id, g_store.e[i].sha256);
+        if (fsu_read_file(cpath, &pb, &pl) == 0) { gx_preview_load(&g_store_prev[i], pb, pl); free(pb); continue; }
+        if (net_get(g_store.e[i].preview, &pb, &pl, 40000, NULL, NULL, perr, sizeof perr) == 0) {
+            if (gx_preview_load(&g_store_prev[i], pb, pl) == 0) fsu_write_file(cpath, pb, pl);
+            free(pb);
+        }
+    }
+    close_progress();
+    say(COL_GOOD, "%d mod(s) in the store%s", g_store.n, main_ok || !ns ? "" : " (community store unreachable)");
+}
+
+static void add_local_store(void) {
+    SwkbdState sw;
+    char in[120] = "";
+    swkbdInit(&sw, SWKBD_TYPE_NORMAL, 2, 100);
+    swkbdSetHintText(&sw, "PC address, e.g. 192.168.1.20   (clear = remove)");
+    swkbdSetValidation(&sw, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
+    if (swkbdInputText(&sw, in, sizeof in) != SWKBD_BUTTON_CONFIRM) return;
+    if (!strcmp(in, "clear")) { fsu_remove(SOURCES_FILE); say(COL_DIM, "Local stores removed"); fetch_store(); return; }
+    char url[200];
+    if (strstr(in, "://")) snprintf(url, sizeof url, "%s", in);
+    else snprintf(url, sizeof url, "http://%s%s", in, strchr(in, ':') ? "" : ":8000");
+    size_t ul = strlen(url);
+    while (ul && url[ul - 1] == '/') url[--ul] = 0;
+    if (!strstr(url, "/index.json") && ul + 12 < sizeof url) strcat(url, "/index.json");
+    if (!url_allowed(url, 1)) {
+        open_message("Not an address I can use", "Type the address of your PC on your Wi-Fi, like 192.168.1.20 (10.x.x.x, 172.16-31.x.x or 192.168.x.x), or an https:// link.");
+        return;
+    }
+    char srcs[4][200];
+    int ns = read_sources(srcs);
+    for (int i = 0; i < ns; i++) if (!strcmp(srcs[i], url)) { say(COL_DIM, "Already in the list"); fetch_store(); return; }
+    if (ns >= 4) { open_message("Too many local stores", "At most 4. Type clear to remove them all first."); return; }
+    char out[1000] = "";
+    for (int i = 0; i < ns; i++) { size_t l = strlen(out); snprintf(out + l, sizeof out - l, "%s\n", srcs[i]); }
+    { size_t l = strlen(out); snprintf(out + l, sizeof out - l, "%s\n", url); }
+    if (fsu_write_file(SOURCES_FILE, (const uint8_t *)out, strlen(out)) != 0) { open_message("Cannot save the list", SOURCES_FILE); return; }
+    say(COL_GOOD, "Local store added: %s", url);
+    fetch_store();
 }
 
 static void install_store(int i) {
@@ -400,6 +473,7 @@ static void opt_download(void) {
     ModItem *mi = &g_mods.items[g_dl_mod];
     const ModOption *po = &mi->meta.opt[g_dl_o];
     const ModChoice *pc = &po->ch[g_dl_row];
+    if (url_is_lan_http(pc->rurl) && !lan_host_listed(pc->rurl)) { open_message("Download refused", "This address is not one of the local stores you added in Tools."); return; }
     open_progress(pc->name);
     uint8_t *buf; size_t len;
     char err[200] = "";
@@ -443,6 +517,7 @@ static void run_tool(int t) {
             break;
         case T_REFRESH: fetch_store(); break;
         case T_UPDATE: pend(PA_UPDCHECK, 0, 0); break;
+        case T_LOCAL: pend(PA_LOCAL, 0, 0); break;
         case T_RESET: open_confirm("Reset the overlay", "This deletes every file in the game's Luma romfs folder, including files not made by this app. Continue?", A_RESET_OVERLAY, 0); break;
         case T_ABOUT: {
             char t2[400];
@@ -498,6 +573,7 @@ static void run_pending(void) {
     else if (k == PA_UPDCHECK) check_update(0);
     else if (k == PA_UPDCHECK_QUIET) check_update(1);
     else if (k == PA_OPT_DL) opt_download();
+    else if (k == PA_LOCAL) add_local_store();
 }
 
 static void request_quit(void) {

@@ -164,7 +164,11 @@ def main():
             (d / "romfs" / "audiores" / "stream").mkdir(parents=True)
             (d / "romfs" / "audiores" / "stream" / STREAM).write_bytes(data)
             (d / "thumb.t3x").write_bytes(preview.to_t3x(art if art else thumb(pcm), "rgba8888"))
-        meta["options"] = [{"id": "track", "name": "Track", "hull": False, "choices": [{"id": t[0], "name": t[1]} for t in tracks]}]
+        d = out / "options" / "track" / "original"                     # the default: the game's own music, nothing added
+        d.mkdir(parents=True)
+        (d / "thumb.t3x").write_bytes(preview.to_t3x(title_card("Game's own", "original"), "rgba8888"))
+        meta["options"] = [{"id": "track", "name": "Track", "hull": False,
+                            "choices": [{"id": "original", "name": "Game's own music", "empty": True}] + [{"id": t[0], "name": t[1]} for t in tracks]}]
     (out / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(f"{out}  -> copy to sd:/3ds/SDSWModManager/mods/{mid}/")
 

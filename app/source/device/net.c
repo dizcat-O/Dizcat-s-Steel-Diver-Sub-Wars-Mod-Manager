@@ -1,4 +1,5 @@
 #include "net.h"
+#include "../core/urlcheck.h"
 #include <3ds.h>
 #include <curl/curl.h>
 #include <malloc.h>
@@ -60,6 +61,8 @@ static int on_progress(void *u, curl_off_t dltotal, curl_off_t dlnow, curl_off_t
 
 int net_get(const char *url, uint8_t **buf, size_t *len, size_t max_len, NetProgress cb, void *ctx, char *err, size_t errsz) {
     if (!s_net_ok) { snprintf(err, errsz, "network not available"); return -1; }
+    int lan = url_is_lan_http(url);
+    if (!lan && !url_allowed(url, 0)) { snprintf(err, errsz, "only https (or http on your own network) is allowed"); return -1; }
     if (!s_curl) s_curl = curl_easy_init();
     CURL *c = s_curl;
     if (!c) { snprintf(err, errsz, "curl init failed"); return -2; }
@@ -77,7 +80,8 @@ int net_get(const char *url, uint8_t **buf, size_t *len, size_t max_len, NetProg
     curl_easy_setopt(c, CURLOPT_CAINFO, "romfs:/cacert.pem");           /* certificates are verified */
     curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST, 2L);
-    curl_easy_setopt(c, CURLOPT_PROTOCOLS, (long)CURLPROTO_HTTPS);
+    curl_easy_setopt(c, CURLOPT_PROTOCOLS, lan ? (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS) : (long)CURLPROTO_HTTPS);
+    curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS, (long)CURLPROTO_HTTPS);
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER, cerr);
     curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_data);
     curl_easy_setopt(c, CURLOPT_WRITEDATA, &acc);

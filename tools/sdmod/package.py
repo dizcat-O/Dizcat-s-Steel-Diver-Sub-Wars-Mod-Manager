@@ -10,6 +10,7 @@ TITLE_ID = "00040000000D7E00"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9\-]{1,47}$")
 VER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 SCHEMA = 1
+LAN_HTTP = re.compile(r"^http://(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?/")   # a local store on your own network
 
 
 class ModError(Exception):
@@ -90,7 +91,8 @@ class Mod:
                     raise ModError("mod.json: bad choice (id, name)")
                 rem = c.get("remote")
                 if rem is not None:
-                    ok = (isinstance(rem, dict) and str(rem.get("url", "")).startswith("https://") and re.fullmatch(r"[0-9a-f]{64}", str(rem.get("sha256", "")))
+                    ok = (isinstance(rem, dict) and (str(rem.get("url", "")).startswith("https://") or LAN_HTTP.match(str(rem.get("url", ""))))
+                          and re.fullmatch(r"[0-9a-f]{64}", str(rem.get("sha256", "")))
                           and isinstance(rem.get("size"), int) and 0 < rem["size"] <= 32 * 1024 * 1024 and isinstance(rem.get("path"), str))
                     if not ok:
                         raise ModError(f"option {o['id']}/{c['id']}: a remote choice needs url (https), sha256, size and path")

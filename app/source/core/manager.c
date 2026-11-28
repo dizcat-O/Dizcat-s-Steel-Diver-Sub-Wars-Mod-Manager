@@ -5,6 +5,7 @@
 #include "patch.h"
 #include "amx.h"
 #include "sha256.h"
+#include "urlcheck.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -117,7 +118,7 @@ int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
                     copy_field(pc->rurl, sizeof pc->rurl, rm, "url");
                     copy_field(pc->rsha, sizeof pc->rsha, rm, "sha256");
                     pc->rsize = (rz && rz->t == J_NUM && rz->num > 0 && rz->num <= 32.0 * 1024 * 1024) ? (uint32_t)rz->num : 0;
-                    if (strncmp(pc->rurl, "https://", 8) != 0 || !is_hex64(pc->rsha) || !pc->rsize || !pc->rpath[0] || !safe_name(pc->rpath)) {
+                    if (!url_allowed(pc->rurl, 1) || !is_hex64(pc->rsha) || !pc->rsize || !pc->rpath[0] || !safe_name(pc->rpath)) {
                         seterr(err, errsz, "%s", "mod.json: a remote choice needs an https url, a sha256, a size and a safe path"); goto out;
                     }
                 }

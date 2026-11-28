@@ -54,3 +54,10 @@ refuses packages with absolute paths or `..`. Scripts (`.amx`) will be flagged i
 2. Run `python tools/build_store.py --check --romfs <your update romfs> --romfs <your base romfs>`.
 3. Open a pull request. After review the maintainer runs `python tools/build_store.py` and commits `store/mods` and
    `store/index.json`.
+
+## Local stores (your own mods, from your PC, no SD card swapping)
+
+`tools/serve_local_store.py <mod folders>` builds an index and starts a web server on your PC. In the app, Tools > "Add a local store (PC)" takes the
+PC's address (192.168.x.x, 10.x.x.x or 172.16-31.x.x); the entries are merged after the community ones. Local indexes may use plain `http://` on a
+private address only (the app refuses http anywhere else); every package and every on-demand download is still checked by size and SHA-256.
+Big single-file choices (songs) become downloads fetched only when picked. The list of local stores is `3ds/SDSWModManager/sources.txt`.

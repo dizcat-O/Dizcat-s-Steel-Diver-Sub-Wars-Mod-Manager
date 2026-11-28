@@ -1,13 +1,29 @@
 #include "store.h"
 #include "mjson.h"
 #include "sha256.h"
+#include "urlcheck.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static void cp(char *dst, size_t n, const JVal *o, const char *k) { snprintf(dst, n, "%s", json_str(json_get(o, k), "")); }
 
-int store_parse(const char *json, size_t len, StoreList *out, char *err, size_t errsz) {
+int store_parse(const char *json, size_t len, StoreList *out, char *err, size_t errsz) { return store_parse_ex(json, len, out, err, errsz, 0); }
+
+void store_append(StoreList *dst, StoreList *src, int max) {
+    if (!src->e) return;
+    StoreEntry *ne = (StoreEntry *)realloc(dst->e, (size_t)(dst->n + src->n + 1) * sizeof(StoreEntry));
+    if (!ne) { store_free(src); return; }
+    dst->e = ne;
+    for (int i = 0; i < src->n && dst->n < max; i++) {
+        int dup = 0;
+        for (int k = 0; k < dst->n; k++) if (!strcmp(dst->e[k].id, src->e[i].id)) dup = 1;
+        if (!dup) dst->e[dst->n++] = src->e[i];
+    }
+    store_free(src);
+}
+
+int store_parse_ex(const char *json, size_t len, StoreList *out, char *err, size_t errsz, int lan_ok) {
     memset(out, 0, sizeof *out);
     JVal *j = json_parse(json, len, err, errsz);
     if (!j) return -1;
@@ -32,7 +48,7 @@ int store_parse(const char *json, size_t len, StoreList *out, char *err, size_t 
         cp(e->url, sizeof e->url, m, "url");
         cp(e->sha256, sizeof e->sha256, m, "sha256");
         cp(e->preview, sizeof e->preview, m, "preview");
-        if (strncmp(e->preview, "https://", 8) != 0) e->preview[0] = 0;
+        if (!url_allowed(e->preview, lan_ok)) e->preview[0] = 0;
         const JVal *sz = json_get(m, "size");
         e->size = (sz && sz->t == J_NUM && sz->num > 0) ? (uint32_t)sz->num : 0;
         const JVal *ic = json_get(m, "icon");
@@ -45,7 +61,7 @@ int store_parse(const char *json, size_t len, StoreList *out, char *err, size_t 
             }
         }
         /* malformed entries are skipped: all fields needed, https only, a real sha256 */
-        if (e->id[0] && e->name[0] && e->version[0] && strlen(e->sha256) == 64 && !strncmp(e->url, "https://", 8)) out->n++;
+        if (e->id[0] && e->name[0] && e->version[0] && strlen(e->sha256) == 64 && url_allowed(e->url, lan_ok)) out->n++;
     }
     json_free(j);
     return 0;
