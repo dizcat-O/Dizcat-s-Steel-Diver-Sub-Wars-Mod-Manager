@@ -415,10 +415,12 @@ static void install_store(int i) {
     free(buf);
     if (w != 0) { close_progress(); open_message("Cannot save the mod", path); return; }
     ModSrc *s = modsrc_open(path);
-    ModMeta meta;
-    int ok = s && mgr_validate(s, g_game, err, sizeof err) == 0 && mgr_read_meta(s, &meta, err, sizeof err) == 0;
-    if (ok && strcmp(meta.id, e->id) != 0) { snprintf(err, sizeof err, "the package id does not match the store entry"); ok = 0; }
+    ModMeta *meta = (ModMeta *)malloc(sizeof *meta);              /* 19 KB: heap, not the small console stack */
+    if (!meta) { fsu_remove(path); close_progress(); open_message("Out of memory", "Cannot check the package."); return; }
+    int ok = s && mgr_validate(s, g_game, err, sizeof err) == 0 && mgr_read_meta(s, meta, err, sizeof err) == 0;
+    if (ok && strcmp(meta->id, e->id) != 0) { snprintf(err, sizeof err, "the package id does not match the store entry"); ok = 0; }
     modsrc_close(s);
+    free(meta);
     close_progress();
     if (!ok) { fsu_remove(path); open_message("The mod was refused", err); return; }
     reload_mods();

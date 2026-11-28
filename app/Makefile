@@ -30,7 +30,7 @@ RSF				:=	app.rsf
 # is not higher than the installed one. So the title version is ((MAJOR*10+MINOR) << 10) | MICRO: 1.4.1 -> 14337, always rising with the release.
 VERSION_MAJOR	:=	1
 VERSION_MINOR	:=	6
-VERSION_MICRO	:=	2
+VERSION_MICRO	:=	3
 UNIQUE_ID		:=	0xF5D53
 PRODUCT_CODE	:=	CTR-HB-SDMM
 

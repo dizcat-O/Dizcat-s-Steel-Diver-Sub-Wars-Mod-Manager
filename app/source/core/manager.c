@@ -229,8 +229,9 @@ static int ends_with(const char *s, const char *suf) {
 }
 
 int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz) {
-    ModMeta m;
-    if (mgr_read_meta(s, &m, err, errsz) != 0) return -1;
+    ModMeta *mp = (ModMeta *)malloc(sizeof *mp);                 /* 19 KB: the console's stack is small, keep it off it */
+    if (!mp) { seterr(err, errsz, "%s", "out of memory"); return -1; }
+    if (mgr_read_meta(s, mp, err, errsz) != 0) { free(mp); return -1; }
     char **romfs, **patches;
     int nr, np;
     s->list(s->ctx, "romfs/", &romfs, &nr);
@@ -245,25 +246,26 @@ int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz) {
         if (g) {
             char perr[160];
             FileSet none = { 0 };
-            if (run_patch(p, g, NULL, &none, m.id, perr, sizeof perr) != 0) { if (err && errsz) snprintf(err, errsz, "%s: %s", patches[i], perr); rc = -1; }
+            if (run_patch(p, g, NULL, &none, mp->id, perr, sizeof perr) != 0) { if (err && errsz) snprintf(err, errsz, "%s: %s", patches[i], perr); rc = -1; }
         } else {
             const JVal *ops = json_get(p, "ops");
             if (!json_get(p, "file") || !ops || ops->t != J_ARR || !ops->n) { seterr(err, errsz, "%s: needs 'file' and a non-empty 'ops'", patches[i]); rc = -1; }
         }
         json_free(p);
     }
-    for (int o = 0; o < m.nopt && rc == 0; o++)             /* every choice of every option must bring files */
-        for (int c = 0; c < m.opt[o].nch && rc == 0; c++) {
+    for (int o = 0; o < mp->nopt && rc == 0; o++)             /* every choice of every option must bring files */
+        for (int c = 0; c < mp->opt[o].nch && rc == 0; c++) {
             char prefix[200], **names; int n;
-            snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", m.opt[o].id, m.opt[o].ch[c].id);
+            snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", mp->opt[o].id, mp->opt[o].ch[c].id);
             s->list(s->ctx, prefix, &names, &n);
             for (int i = 0; i < n; i++) if (!safe_name(names[i])) { seterr(err, errsz, "unsafe path in mod: %s", names[i]); rc = -1; }
-            if (rc == 0 && n == 0 && !m.opt[o].ch[c].remote && !m.opt[o].ch[c].empty) { if (err && errsz) snprintf(err, errsz, "option %s / %s has no files", m.opt[o].id, m.opt[o].ch[c].id); rc = -1; }
+            if (rc == 0 && n == 0 && !mp->opt[o].ch[c].remote && !mp->opt[o].ch[c].empty) { if (err && errsz) snprintf(err, errsz, "option %s / %s has no files", mp->opt[o].id, mp->opt[o].ch[c].id); rc = -1; }
             names_free(names, n);
         }
-    if (rc == 0 && nr == 0 && npj == 0 && m.nopt == 0) { seterr(err, errsz, "%s", "a mod needs romfs/ files, patches/*.json or options"); rc = -1; }
+    if (rc == 0 && nr == 0 && npj == 0 && mp->nopt == 0) { seterr(err, errsz, "%s", "a mod needs romfs/ files, patches/*.json or options"); rc = -1; }
     names_free(romfs, nr);
     names_free(patches, np);
+    free(mp);
     return rc;
 }
 
