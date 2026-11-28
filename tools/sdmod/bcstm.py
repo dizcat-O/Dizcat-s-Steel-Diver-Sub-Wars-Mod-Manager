@@ -76,54 +76,79 @@ def decode_channel(frames_bytes, coefs, nsamples, hist=(0, 0)):
 
 
 def encode_channel(x, coefs, start_hist=(0, 0)):
-    """x: int array of samples (any length). Returns (bytes, list of (h1,h2) at the start of every 14-sample frame)."""
+    """x: int array of samples (any length). Returns (bytes, (h1s, h2s)): the encoded frames and the two history samples at the start of every
+    14-sample frame. The predictor and the scale of each frame are chosen on the original signal (vectorized), then every frame is quantized once
+    with the decoder's own history (a retry with a larger scale only when a value clips): fast enough for whole songs."""
     n = len(x)
     nfr = (n + 13) // 14
     xp = np.zeros(nfr * 14, dtype=np.int64)
     xp[:n] = x
-    out = bytearray()
-    hists = []
+    C1 = [int(c[0]) for c in coefs]
+    C2 = [int(c[1]) for c in coefs]
+    ext = np.concatenate((np.zeros(2, dtype=np.int64), xp))
+    best_p = np.zeros(nfr, dtype=np.int64)
+    best_max = np.zeros(nfr, dtype=np.int64)
+    CH = 60000
+    for f0 in range(0, nfr, CH):
+        f1 = min(nfr, f0 + CH)
+        lo, hi = f0 * 14, f1 * 14
+        cur, x1, x2 = ext[lo + 2:hi + 2], ext[lo + 1:hi + 1], ext[lo:hi]
+        sad = np.empty((8, f1 - f0), dtype=np.int64)
+        mx = np.empty((8, f1 - f0), dtype=np.int64)
+        for pi in range(8):
+            r = np.abs(cur - ((C1[pi] * x1 + C2[pi] * x2 + 1024) >> 11)).reshape(-1, 14)
+            sad[pi] = r.sum(axis=1)
+            mx[pi] = r.max(axis=1)
+        bp = sad.argmin(axis=0)
+        best_p[f0:f1] = bp
+        best_max[f0:f1] = mx[bp, np.arange(f1 - f0)]
+    se_arr = np.zeros(nfr, dtype=np.int64)
+    for k in range(12):                                  # smallest scale exponent whose range covers the open loop residual
+        se_arr += best_max > (7 * (1 << k) + (1 << k) // 2)
+    xl = xp.tolist()
+    bpl, sel = best_p.tolist(), se_arr.tolist()
+    out = bytearray(nfr * 8)
+    h1s = np.zeros(nfr, dtype=np.int32)
+    h2s = np.zeros(nfr, dtype=np.int32)
     h1, h2 = start_hist
     for f in range(nfr):
-        seg = xp[f * 14:(f + 1) * 14]
-        hists.append((h1, h2))
-        best = None
-        for p in range(8):
-            c1, c2 = int(coefs[p][0]), int(coefs[p][1])
-            # first pass: open loop residual to choose a scale
-            a, b = h1, h2
-            maxr = 0
-            for s in seg:
-                pred = (c1 * a + c2 * b + 1024) >> 11
-                r = int(s) - pred
-                maxr = max(maxr, abs(r))
-                b, a = a, int(s)
-            scale_exp = 0
-            while scale_exp < 12 and (maxr > 7 * (1 << scale_exp) + (1 << scale_exp) // 2 or maxr < -8 * (1 << scale_exp)):
-                scale_exp += 1
-            for se in (scale_exp, min(12, scale_exp + 1)):
-                scale = 1 << se
-                a, b = h1, h2
-                nibs, err, ok = [], 0, True
-                for s in seg:
-                    pred = (c1 * a + c2 * b + 1024) >> 11
-                    q = int(round((int(s) - pred) / scale))
-                    if q < -8 or q > 7:
-                        ok = False
-                        q = max(-8, min(7, q))
-                    v = (((q * scale) << 11) + 1024 + c1 * a + c2 * b) >> 11
-                    v = max(-32768, min(32767, v))
-                    err += (int(s) - v) ** 2
-                    nibs.append(q & 15)
-                    b, a = a, v
-                if best is None or (ok and err < best[0]) or (not best[3] and ok):
-                    best = (err, (p << 4) | se, nibs, ok, a, b)
-        _, ps, nibs, _, h1, h2 = best
-        fr = bytearray([ps])
-        for i in range(0, 14, 2):
-            fr.append((nibs[i] << 4) | nibs[i + 1])
-        out += fr
-    return bytes(out), hists
+        h1s[f] = h1
+        h2s[f] = h2
+        pi = bpl[f]
+        c1, c2 = C1[pi], C2[pi]
+        se = sel[f]
+        base = f * 14
+        while True:
+            scale = 1 << se
+            half = scale >> 1
+            a1, a2 = h1, h2
+            nibs = []
+            ok = True
+            for i in range(14):
+                pred = (c1 * a1 + c2 * a2 + 1024) >> 11
+                q = (xl[base + i] - pred + half) // scale
+                if q < -8:
+                    q = -8
+                    ok = False
+                elif q > 7:
+                    q = 7
+                    ok = False
+                v = (((q * scale) << 11) + 1024 + c1 * a1 + c2 * a2) >> 11
+                if v > 32767:
+                    v = 32767
+                elif v < -32768:
+                    v = -32768
+                nibs.append(q & 15)
+                a2, a1 = a1, v
+            if ok or se >= 12:
+                break
+            se += 1
+        h1, h2 = a1, a2
+        o = f * 8
+        out[o] = (pi << 4) | se
+        for i in range(7):
+            out[o + 1 + i] = (nibs[2 * i] << 4) | nibs[2 * i + 1]
+    return bytes(out), (h1s, h2s)
 
 
 def build(template: Template, pcm: np.ndarray, rate: int, loop_start: int = 0):
@@ -147,7 +172,7 @@ def build(template: Template, pcm: np.ndarray, rate: int, loop_start: int = 0):
     seek = bytearray()
     for blk in range(nblocks):
         for c in range(chans):
-            h1, h2 = chan_hists[c][blk * fpb]
+            h1, h2 = int(chan_hists[c][0][blk * fpb]), int(chan_hists[c][1][blk * fpb])
             seek += struct.pack("<hh", h1, h2)
     seek_size = _align(8 + len(seek), 0x20)
     seek_block = b"SEEK" + struct.pack("<I", seek_size) + bytes(seek) + bytes(seek_size - 8 - len(seek))
@@ -172,7 +197,7 @@ def build(template: Template, pcm: np.ndarray, rate: int, loop_start: int = 0):
         struct.pack_into("<hhh", info_block, d + 32, first_ps, 0, 0)
         lf = (loop_start // 14)
         lps = chan_bytes[c][lf * 8]
-        lh1, lh2 = chan_hists[c][lf] if lf < len(chan_hists[c]) else (0, 0)
+        lh1, lh2 = (int(chan_hists[c][0][lf]), int(chan_hists[c][1][lf])) if lf < len(chan_hists[c][0]) else (0, 0)
         struct.pack_into("<hhh", info_block, d + 38, lps, lh1, lh2)
     header = bytearray(t.data[:t.info_off])
     seek_off = t.info_off + len(info_block)

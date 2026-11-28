@@ -36,8 +36,53 @@ def find(roms, rel):
     sys.exit(f"game file not found: {rel}")
 
 
+def tags(path):
+    """title / artist / album from the file's tags."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=title,artist,album", "-of", "json", str(path)], capture_output=True)
+    try:
+        t = json.loads(r.stdout or b"{}").get("format", {}).get("tags", {})
+    except ValueError:
+        t = {}
+    t = {k.lower(): v for k, v in t.items()}
+    return t.get("title", ""), t.get("artist", ""), t.get("album", "")
+
+
+def pretty_name(path, title, album):
+    base = title or re.sub(r"^[0-9\-\. ]+", "", Path(path).stem) or Path(path).stem
+    short = re.split(r" - |:", album)[0].strip() if album else ""
+    name = f"{base} ({short})" if short and len(base) + len(short) + 3 <= 38 else base
+    while len(name.encode("utf-8")) > 39:
+        name = name[:-1]
+    return name
+
+
+def title_card(title, album, size=64):
+    """A small original picture for a file without cover art: colour from the album, the title written on it."""
+    import hashlib
+    h = hashlib.sha256((album or title).encode("utf-8")).digest()
+    top, bot = tuple(40 + h[i] % 140 for i in range(3)), tuple(15 + h[3 + i] % 70 for i in range(3))
+    im = Image.new("RGBA", (size, size))
+    d = ImageDraw.Draw(im)
+    for y in range(size):
+        k = y / (size - 1)
+        d.line([(0, y), (size, y)], fill=tuple(int(top[i] + (bot[i] - top[i]) * k) for i in range(3)) + (255,))
+    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=6, outline=(240, 240, 255, 255))
+    words, lines, cur = (title or "?").split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 <= 9:
+            cur = (cur + " " + w).strip()
+        else:
+            lines.append(cur)
+            cur = w[:9]
+    lines.append(cur)
+    for i, ln in enumerate(lines[:4]):
+        d.text((size // 2, 10 + i * 13), ln, fill=(255, 255, 255, 255), anchor="mt")
+    d.text((size // 2, size - 6), "♪", fill=(255, 255, 255, 200), anchor="mb")
+    return im
+
+
 def decode(path, seconds):
-    cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(RATE), "-f", "s16le", "-"]
+    cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ac", "2", "-ar", str(RATE), "-f", "s16le", "-"]
     if seconds:
         cmd[3:3] = ["-t", str(seconds)]
     raw = subprocess.run(cmd, check=True, capture_output=True).stdout
@@ -99,9 +144,12 @@ def main():
         tid = slug(Path(f).stem, f"track-{n + 1}")
         while any(t[0] == tid for t in tracks):
             tid += "-x"
+        title, artist, album = tags(f)
         art = cover(f)
-        tracks.append((tid, Path(f).stem[:38], pcm, data, art))
-        print(f"  cover: {'from the file' if art else 'none, drawing a waveform'}")
+        if not art:
+            art = title_card(title or Path(f).stem, album)
+        tracks.append((tid, pretty_name(f, title, album), pcm, data, art))
+        print(f"  '{tracks[-1][1]}'  cover: {'from the file' if cover(f) else 'drawn title card'}")
         print(f"{Path(f).name}: {len(pcm) / RATE:.1f} s, {len(data) / 1e6:.2f} MB")
     meta = {"schema": 1, "id": mid, "name": a.name, "version": "1.0.0", "author": "me",
             "description": "Title screen music from my own audio files.", "game": {"title_ids": ["00040000000D7E00"]},
