@@ -61,6 +61,29 @@ def card(text, size, colour=(182, 116, 255)):
     return im
 
 
+def title_card(name, size=64):
+    """No picture given: a small card with the name, colour taken from the name."""
+    h = hashlib.sha256(name.encode("utf-8")).digest()
+    top, bot = tuple(50 + h[i] % 130 for i in range(3)), tuple(15 + h[3 + i] % 60 for i in range(3))
+    im = Image.new("RGBA", (size, size))
+    d = ImageDraw.Draw(im)
+    for y in range(size):
+        k = y / (size - 1)
+        d.line([(0, y), (size, y)], fill=tuple(int(top[i] + (bot[i] - top[i]) * k) for i in range(3)) + (255,))
+    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=6, outline=(240, 240, 255, 255))
+    words, lines, cur = name.split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 <= 9:
+            cur = (cur + " " + w).strip()
+        else:
+            lines.append(cur)
+            cur = w[:9]
+    lines.append(cur)
+    for i, ln in enumerate(lines[:4]):
+        d.text((size // 2, 10 + i * 13), ln, fill=(255, 255, 255, 255), anchor="mt")
+    return im
+
+
 def square_thumb(path, size=64):
     im = Image.open(path).convert("RGBA")
     w, h = im.size
@@ -72,7 +95,7 @@ def square_thumb(path, size=64):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bcstm")
-    ap.add_argument("picture")
+    ap.add_argument("picture", help='a picture file, or "none" for a small generated card with the name')
     ap.add_argument("name", help="name shown in the list, 39 characters at most")
     ap.add_argument("--mod", default="my-music", help="id of the mod that receives the song (created if missing)")
     ap.add_argument("--mod-name", help="display name when the mod is created")
@@ -129,7 +152,7 @@ def main():
     (asset_dir / fname).write_bytes(data)
     thumb_dir = src / "options" / "track" / cid
     thumb_dir.mkdir(parents=True, exist_ok=True)
-    square_thumb(a.picture).save(thumb_dir / "thumb.png")
+    (title_card(a.name) if a.picture.lower() in ("none", "-", "") else square_thumb(a.picture)).save(thumb_dir / "thumb.png")
     url = f"{base}/store/assets/{a.mod}/{fname}"
     track["choices"].append({"id": cid, "name": a.name, "remote": {"path": STREAM, "url": url, "sha256": sha, "size": len(data)}})
     if not locals().get("first"):                                   # a new song in an existing mod: the app must offer an update
