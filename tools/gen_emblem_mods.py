@@ -87,7 +87,7 @@ def make(base):
     (out / "mod.json").write_text(json.dumps({
         "schema": 1, "id": "hull-emblem", "name": "Hull Emblem", "version": "1.0.0", "author": "Dizcat",
         "description": "Puts an emblem of your choice on your submarine's hull instead of the win streak number: customize screen, periscope and "
-                       "other players' screens. Press X on the mod to pick the emblem and preview it. The game draws it in white shades.",
+                       "other players' screens. Press Y on the mod to pick the emblem. The game draws it in white shades and only shows it while your Best win streak is 0 to 99.",
         "game": {"title_ids": ["00040000000D7E00"]}, "tags": ["hull", "emblem", "decals"], "icon": 3,
         "options": [{"id": "emblem", "name": "Emblem", "choices": [{"id": k, "name": v[1]} for k, v in EMBLEMS.items()]}]}, indent=2) + "\n", encoding="utf-8")
     prev = Image.new("RGB", (128, 64))
