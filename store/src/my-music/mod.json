@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "my-music",
   "name": "My Music",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "me",
   "description": "Pick the music of the title screen (Y on the mod). A song is downloaded only when you pick it.",
   "game": {
@@ -54,6 +54,16 @@
             "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/my-music/title-screen-8d03136aa046.bcstm",
             "sha256": "8d03136aa046739a703b9f3342e09fde3a1d04fd62357d57578a3fb496078b47",
             "size": 4005152
+          }
+        },
+        {
+          "id": "living-mice-minecraft",
+          "name": "Living Mice (Minecraft)",
+          "remote": {
+            "path": "audiores/stream/Title_lr.n.327.dspadpcm.bcstm",
+            "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/assets/my-music/living-mice-minecraft-6f0a86df519b.bcstm",
+            "sha256": "6f0a86df519b1767e5dbc7815bac94acf0775d30eccd10b82c1b34ae1eb7e682",
+            "size": 6642848
           }
         }
       ]
