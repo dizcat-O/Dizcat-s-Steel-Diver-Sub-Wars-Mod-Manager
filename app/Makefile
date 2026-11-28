@@ -111,6 +111,7 @@ DEPENDS	:=	$(OFILES:.o=.d)
 $(OUTPUT).3dsx	:	$(OUTPUT).elf $(OUTPUT).smdh
 
 $(OFILES_SOURCES) : $(HFILES)
+$(OFILES_SOURCES) : $(TOPDIR)/Makefile          # a new VERSION_* must rebuild everything that prints it
 
 $(OUTPUT).elf	:	$(OFILES)
 

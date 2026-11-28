@@ -16,6 +16,9 @@ ver = ".".join(re.search(rf"VERSION_{p}\s*:=\s*(\d+)", mk).group(1) for p in ("M
 cia = ROOT / "app" / "SDSW-Mod-Manager.cia"
 dst = ROOT / "store" / "app" / "SDSW-Mod-Manager.cia"
 dst.parent.mkdir(parents=True, exist_ok=True)
+elf = ROOT / "app/SDSW-Mod-Manager.elf"
+if elf.is_file() and ("v" + ver).encode() not in elf.read_bytes() and ver.encode() not in elf.read_bytes():
+    sys.exit("the built program does not contain version " + ver + ": rebuild it first (clean the build folder)")
 shutil.copyfile(cia, dst)
 data = dst.read_bytes()
 manifest = {"schema": 1, "version": ver, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
