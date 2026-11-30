@@ -106,9 +106,28 @@ def apply_amx_ops(data, ops):
     a = Amx(data)
     changed = 0
     for op in ops:
+        rcode = op.get("replace_code")
+        if rcode is not None:                        # a run of code cells, same length (jumps are relative: it moves with the code)
+            fc, wc = rcode.get("find"), rcode.get("with")
+            if not isinstance(fc, list) or not isinstance(wc, list) or not 1 <= len(fc) <= 64 or len(fc) != len(wc):
+                raise PatchError("replace_code: 'find' and 'with' must be lists of 1 to 64 cells, same length")
+            fc = [int(v) & 0xFFFFFFFF for v in fc]
+            wc = [int(v) & 0xFFFFFFFF for v in wc]
+            want, seen, done, c = int(rcode.get("occurrence", 0)), 0, False, a.code
+            for i in range(len(c) - len(fc) + 1):
+                if c[i:i + len(fc)] == fc:
+                    if seen == want:
+                        c[i:i + len(fc)] = wc
+                        changed += 1
+                        done = True
+                        break
+                    seen += 1
+            if not done and not op.get("optional"):
+                raise PatchError(f"replace_code: code not found (occurrence {want})")
+            continue
         rs = op.get("replace_string")
         if not rs:
-            raise PatchError("unknown amx op (use replace_string)")
+            raise PatchError("unknown amx op (use replace_string or replace_code)")
         find, with_, want = rs["find"], rs["with"], int(rs.get("occurrence", 0))
         if not find or len(with_) > len(find) or not all(32 <= ord(c) < 127 for c in with_):
             raise PatchError("replace_string: 'with' must be printable ASCII and not longer than 'find'")

@@ -20,6 +20,22 @@
       "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem.t3x"
     },
     {
+      "id": "keep-sub-unlocks",
+      "name": "Keep Sub Unlocks",
+      "version": "1.0.0",
+      "author": "Dizcat",
+      "description": "The game re-locks every submarine above your level each time it starts. With this mod a submarine stays unlocked: unlock it with Dizcat's Save Editor (Submarines) and use it even at level 1. Locks nothing, unlocks nothing by itself.",
+      "tags": [
+        "subs",
+        "unlock"
+      ],
+      "icon": 25,
+      "size": 3116,
+      "sha256": "558d4e3adbfe6cde4625d17862f802f378f805fcb0acc218ac1475f223f518e4",
+      "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/keep-sub-unlocks.sdmod",
+      "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/keep-sub-unlocks.t3x"
+    },
+    {
       "id": "my-music",
       "name": "My Music",
       "version": "1.0.5",

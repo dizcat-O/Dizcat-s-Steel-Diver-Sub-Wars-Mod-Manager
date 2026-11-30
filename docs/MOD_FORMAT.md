@@ -81,6 +81,9 @@ section, so a mod never ships the scripts themselves:
 * `find` is the whole string, `occurrence` (default 0) counts the matches in that script, `with` must be printable ASCII and
   not longer than `find`. `optional` skips scripts that do not contain it; the patch fails if no script changed.
 * Example: the Hull Emblem mods (`tools/gen_emblem_mods.py`) point the hull number texture names at their own textures.
+* `{"replace_code": {"find": [cells], "with": [cells], "occurrence": 0}}` (app 1.7.1+) swaps a run of code cells of the same length
+  (Pawn 3 opcodes, see `tools/sdmod/amxfile.py`; jumps are relative, so the run can move with the code). Example: Keep Sub Unlocks
+  (`tools/gen_unlock_mod.py`) stops the title screen from locking submarines above your level again.
 
 ## Options
 

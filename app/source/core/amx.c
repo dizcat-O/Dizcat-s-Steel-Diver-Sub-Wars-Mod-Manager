@@ -54,8 +54,31 @@ int amx_apply_ops(const uint8_t *src, size_t len, const JVal *ops, uint8_t **out
     int changed = 0, rc = 0;
     for (size_t o = 0; o < ops->n && rc == 0; o++) {
         const JVal *op = ops->items[o];
+        const JVal *rcode = json_get(op, "replace_code");
+        if (rcode) {                                       /* a run of code cells, same length (jumps are relative, so it moves with the code) */
+            const JVal *fa = json_get(rcode, "find"), *wa = json_get(rcode, "with"), *oc2 = json_get(rcode, "occurrence");
+            uint32_t fc[64], wc[64];
+            size_t cn = fa && fa->t == J_ARR ? fa->n : 0;
+            if (!cn || cn > 64 || !wa || wa->t != J_ARR || wa->n != cn) { snprintf(err, errsz, "replace_code: 'find' and 'with' must be lists of 1 to 64 cells, same length"); rc = -1; break; }
+            for (size_t k = 0; k < cn && rc == 0; k++) {
+                if (fa->items[k]->t != J_NUM || wa->items[k]->t != J_NUM) { snprintf(err, errsz, "replace_code: cells are numbers"); rc = -1; }
+                fc[k] = (uint32_t)(int32_t)fa->items[k]->num;
+                wc[k] = (uint32_t)(int32_t)wa->items[k]->num;
+            }
+            if (rc) break;
+            int want2 = (oc2 && oc2->t == J_NUM && oc2->num >= 0) ? (int)oc2->num : 0, seen2 = 0, done2 = 0;
+            for (size_t i = 0; i + cn <= ncode && !done2; i++) {
+                size_t k = 0;
+                while (k < cn && cells[i + k] == fc[k]) k++;
+                if (k != cn || seen2++ != want2) continue;
+                for (k = 0; k < cn; k++) cells[i + k] = wc[k];
+                changed++; done2 = 1;
+            }
+            if (!done2 && !json_get(op, "optional")) { snprintf(err, errsz, "replace_code: code not found (occurrence %d)", want2); rc = -1; }
+            continue;
+        }
         const JVal *rs = json_get(op, "replace_string");
-        if (!rs) { snprintf(err, errsz, "unknown amx op (use replace_string)"); rc = -1; break; }
+        if (!rs) { snprintf(err, errsz, "unknown amx op (use replace_string or replace_code)"); rc = -1; break; }
         const char *find = json_str(json_get(rs, "find"), ""), *with = json_str(json_get(rs, "with"), "");
         const JVal *oc = json_get(rs, "occurrence");
         int want = (oc && oc->t == J_NUM && oc->num >= 0) ? (int)oc->num : 0;

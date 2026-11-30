@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.7.0",
+  "version": "1.7.1",
   "size": 1475520,
-  "sha256": "aec275a6c50b7db76882a1559de4ff9548c344b2e3358ac3bf4d5ae66169af6c",
-  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.7.0.cia",
-  "notes": "New look: periscope monitor, emblem grid with live preview on a submarine. Hull Emblem: 31 emblems from your own game (Mario...)."
+  "sha256": "3e94fe8dde15f0eb5b5a6dbffc49c80ae3f2b0bb0c02fcffa44d679aa8fc938f",
+  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.7.1.cia",
+  "notes": "Script code patches (replace_code), needed by Keep Sub Unlocks."
 }

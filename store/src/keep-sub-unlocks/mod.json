@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "keep-sub-unlocks",
+  "name": "Keep Sub Unlocks",
+  "version": "1.0.0",
+  "author": "Dizcat",
+  "description": "The game re-locks every submarine above your level each time it starts. With this mod a submarine stays unlocked: unlock it with Dizcat's Save Editor (Submarines) and use it even at level 1. Locks nothing, unlocks nothing by itself.",
+  "game": {
+    "title_ids": [
+      "00040000000D7E00"
+    ]
+  },
+  "tags": [
+    "subs",
+    "unlock"
+  ],
+  "icon": 25
+}
