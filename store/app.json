@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.6.3",
-  "size": 1463232,
-  "sha256": "6cc0f916d8d41c86bdfda060e0d9b565cb59e70b80e7ca56fa2cf1d603239280",
-  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.6.3.cia",
-  "notes": "Fix: crash when installing a mod with options (stack overflow, found from the Luma crash dump)."
+  "version": "1.7.0",
+  "size": 1475520,
+  "sha256": "aec275a6c50b7db76882a1559de4ff9548c344b2e3358ac3bf4d5ae66169af6c",
+  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.7.0.cia",
+  "notes": "New look: periscope monitor, emblem grid with live preview on a submarine. Hull Emblem: 31 emblems from your own game (Mario...)."
 }

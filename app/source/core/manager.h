@@ -34,16 +34,23 @@ void gamefs_close(GameFs *g);
 /* ---- mods ---- */
 /* options of a mod (docs/MOD_FORMAT.md): the user picks one choice per option, its files options/<opt>/<choice>/romfs/ are added */
 #define MOD_MAX_OPT 3
-#define MOD_MAX_CH 12
-/* a choice brings files (options/<opt>/<choice>/romfs/), nothing ("empty": the game's own files), or one file downloaded on demand ("remote") */
+#define MOD_MAX_CH 48
+/* a choice brings files (options/<opt>/<choice>/romfs/), nothing ("empty": the game's own files), one file downloaded on demand
+   ("remote"), or one of the game's own emblem textures ("game": "textures/decal_30.bxml", needs the option's "emblem" block) */
 typedef struct {
     char id[24], name[40];
     int empty, remote;
+    char game[64];
     char rpath[120], rurl[240], rsha[72];         /* remote: romfs path to write, https url, sha256 */
     uint32_t rsize;
 } ModChoice;
-typedef struct { char id[24], name[40]; int nch, on_hull; ModChoice ch[MOD_MAX_CH]; } ModOption;      /* on_hull: the chooser draws the picture on a submarine */
-typedef struct { char id[64], name[96], version[24], author[64], desc[256]; int icon; int nopt; ModOption opt[MOD_MAX_OPT]; } ModMeta;       /* icon: game sub icon 0..35, -1 = pick from the id */
+typedef struct {
+    char id[24], name[40];
+    int nch, on_hull;                             /* on_hull: the chooser draws the picture on a submarine */
+    char em_left[64], em_right[64], em_tpl[64];   /* "emblem": where a game emblem's two halves go, and the game texture they are shaped like */
+    ModChoice ch[MOD_MAX_CH];
+} ModOption;
+typedef struct { char id[64], name[96], version[24], author[64], desc[480]; int icon; int nopt; ModOption opt[MOD_MAX_OPT]; } ModMeta;       /* icon: game sub icon 0..35, -1 = pick from the id */
 
 typedef struct {
     ModMeta meta;

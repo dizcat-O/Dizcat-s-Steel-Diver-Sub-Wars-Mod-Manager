@@ -26,9 +26,15 @@ int main(int argc, char **argv) {
     CHECK(mu >= 0 && l.items[mu].valid, "title-music (options only, no romfs/patches) is valid (%s)", mu >= 0 ? l.items[mu].problem : "missing");
     CHECK(mu >= 0 && l.items[mu].meta.nopt == 1 && l.items[mu].meta.opt[0].nch == 5 && !l.items[mu].meta.opt[0].on_hull && l.items[mu].meta.opt[0].ch[0].empty && l.items[mu].meta.opt[0].ch[1].remote, "title-music: empty default + remote tracks, not on the hull");
     ModItem *it = &l.items[mi];
-    CHECK(it->meta.nopt == 1 && it->meta.opt[0].nch == 10 && !strcmp(it->meta.opt[0].ch[3].id, "gear"), "options parsed (%d, %d)", it->meta.nopt, it->meta.opt[0].nch);
+    int gear = -1, mario = -1;
+    for (int c = 0; c < it->meta.opt[0].nch; c++) {
+        if (!strcmp(it->meta.opt[0].ch[c].id, "gear")) gear = c;
+        if (!strcmp(it->meta.opt[0].ch[c].id, "mario")) mario = c;
+    }
+    CHECK(it->meta.nopt == 1 && it->meta.opt[0].nch == 41 && gear >= 0 && mario >= 0, "options parsed (%d, %d)", it->meta.nopt, it->meta.opt[0].nch);
+    CHECK(!strcmp(it->meta.opt[0].ch[mario].game, "textures/decal_30.bxml") && !strcmp(it->meta.opt[0].em_left, "textures/embl.bxml"), "game emblem choice parsed");
     it->enabled = 1;
-    it->sel[0] = 3;
+    it->sel[0] = gear;
     int written = 0;
     CHECK(mgr_apply(&l, g, ov, state, NULL, NULL, err, sizeof err, &written) == 0, "apply: %s", err);
     snprintf(p, sizeof p, "%s/textures/embl.bxml", ov);
@@ -45,7 +51,22 @@ int main(int argc, char **argv) {
     mgr_scan(argv[3], state, &l2);
     int m2 = -1;
     for (int i = 0; i < l2.n; i++) if (!strcmp(l2.items[i].meta.id, "hull-emblem")) m2 = i;
-    CHECK(m2 >= 0 && l2.items[m2].sel[0] == 3 && l2.items[m2].enabled, "choice and enabled flag restored");
+    CHECK(m2 >= 0 && l2.items[m2].sel[0] == gear && l2.items[m2].enabled, "choice and enabled flag restored");
+    /* a game emblem: built from the game's own texture, the result is compared with the Python tool by tests/test_emblem.py */
+    it->sel[0] = mario;
+    CHECK(mgr_apply(&l, g, ov, state, NULL, NULL, err, sizeof err, &written) == 0, "apply with a game emblem: %s", err);
+    snprintf(p, sizeof p, "%s/textures/embr.bxml", ov);
+    CHECK(fsu_read_file(p, &a, &na) == 0 && na == 1408, "game emblem halves written");
+    {
+        char cp[900];
+        snprintf(cp, sizeof cp, "%s/mario_embl.bxml", argv[4]);
+        snprintf(p, sizeof p, "%s/textures/embl.bxml", ov);
+        if (fsu_read_file(p, &a, &na) == 0) fsu_write_file(cp, a, na);
+        snprintf(cp, sizeof cp, "%s/mario_embr.bxml", argv[4]);
+        snprintf(p, sizeof p, "%s/textures/embr.bxml", ov);
+        if (fsu_read_file(p, &a, &na) == 0) fsu_write_file(cp, a, na);
+    }
+    it->sel[0] = gear;
     /* remote choices: refused until downloaded, then written to the overlay, verified by hash */
     {
         char dl[700], cp[900], asset[900];

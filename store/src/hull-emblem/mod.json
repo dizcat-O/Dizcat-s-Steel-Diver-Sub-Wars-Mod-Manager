@@ -2,9 +2,9 @@
   "schema": 1,
   "id": "hull-emblem",
   "name": "Hull Emblem",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "Dizcat",
-  "description": "Puts an emblem of your choice on your submarine's hull instead of the win streak number: customize screen, periscope and other players' screens. Press Y on the mod to pick the emblem. The game draws it in white shades and only shows it while your Best win streak is 0 to 99.",
+  "description": "Your emblem on the hull, where the win streak number was: 31 emblems the game has but never used (Mario, skull, crown...) read from your own game, plus 10 new ones. Y: pick one and see it on a sub. Shown in white shades while your best win streak is 0 to 99.",
   "game": {
     "title_ids": [
       "00040000000D7E00"
@@ -20,7 +20,167 @@
     {
       "id": "emblem",
       "name": "Emblem",
+      "emblem": {
+        "left": "textures/embl.bxml",
+        "right": "textures/embr.bxml",
+        "template": "textures/decal_0.bxml"
+      },
       "choices": [
+        {
+          "id": "mario",
+          "name": "Mario",
+          "game": "textures/decal_30.bxml"
+        },
+        {
+          "id": "g-anchor",
+          "name": "Anchor (game)",
+          "game": "textures/decal_01.bxml"
+        },
+        {
+          "id": "skull",
+          "name": "Skull",
+          "game": "textures/decal_03.bxml"
+        },
+        {
+          "id": "octopus",
+          "name": "Octopus",
+          "game": "textures/decal_02.bxml"
+        },
+        {
+          "id": "panther",
+          "name": "Panther",
+          "game": "textures/decal_21.bxml"
+        },
+        {
+          "id": "orca",
+          "name": "Orca",
+          "game": "textures/decal_09.bxml"
+        },
+        {
+          "id": "crown",
+          "name": "Crown",
+          "game": "textures/decal_22.bxml"
+        },
+        {
+          "id": "eagle",
+          "name": "Eagle",
+          "game": "textures/decal_12.bxml"
+        },
+        {
+          "id": "serpent",
+          "name": "Sea serpent",
+          "game": "textures/decal_13.bxml"
+        },
+        {
+          "id": "fire",
+          "name": "Fire",
+          "game": "textures/decal_29.bxml"
+        },
+        {
+          "id": "g-bolt",
+          "name": "Lightning (game)",
+          "game": "textures/decal_16.bxml"
+        },
+        {
+          "id": "sun",
+          "name": "Sun",
+          "game": "textures/decal_20.bxml"
+        },
+        {
+          "id": "g-moon",
+          "name": "Moon (game)",
+          "game": "textures/decal_17.bxml"
+        },
+        {
+          "id": "whale",
+          "name": "Whale",
+          "game": "textures/decal_31.bxml"
+        },
+        {
+          "id": "penguin",
+          "name": "Penguin",
+          "game": "textures/decal_26.bxml"
+        },
+        {
+          "id": "frog",
+          "name": "Frog",
+          "game": "textures/decal_28.bxml"
+        },
+        {
+          "id": "seahorse",
+          "name": "Seahorse",
+          "game": "textures/decal_25.bxml"
+        },
+        {
+          "id": "squid",
+          "name": "Squid",
+          "game": "textures/decal_24.bxml"
+        },
+        {
+          "id": "scorpion",
+          "name": "Scorpion",
+          "game": "textures/decal_23.bxml"
+        },
+        {
+          "id": "lobster",
+          "name": "Lobster",
+          "game": "textures/decal_10.bxml"
+        },
+        {
+          "id": "bull",
+          "name": "Bull",
+          "game": "textures/decal_11.bxml"
+        },
+        {
+          "id": "snail",
+          "name": "Snail",
+          "game": "textures/decal_08.bxml"
+        },
+        {
+          "id": "wave",
+          "name": "Wave",
+          "game": "textures/decal_27.bxml"
+        },
+        {
+          "id": "tridents",
+          "name": "Tridents",
+          "game": "textures/decal_15.bxml"
+        },
+        {
+          "id": "eye",
+          "name": "Eye",
+          "game": "textures/decal_14.bxml"
+        },
+        {
+          "id": "cherries",
+          "name": "Cherries",
+          "game": "textures/decal_19.bxml"
+        },
+        {
+          "id": "heart-arrow",
+          "name": "Heart & arrow",
+          "game": "textures/decal_04.bxml"
+        },
+        {
+          "id": "shield",
+          "name": "Shield",
+          "game": "textures/decal_05.bxml"
+        },
+        {
+          "id": "galleon",
+          "name": "Galleon",
+          "game": "textures/decal_06.bxml"
+        },
+        {
+          "id": "plane",
+          "name": "Plane",
+          "game": "textures/decal_07.bxml"
+        },
+        {
+          "id": "orb",
+          "name": "Orb",
+          "game": "textures/decal_18.bxml"
+        },
         {
           "id": "star",
           "name": "Star"

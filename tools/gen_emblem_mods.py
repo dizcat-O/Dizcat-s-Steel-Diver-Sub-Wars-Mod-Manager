@@ -57,6 +57,18 @@ EMBLEMS = {
     "moon": ("moon", "Crescent moon"), "bubbles": ("bubbles", "Bubbles"), "heart": ("heart", "Heart"), "bolt": ("bolt", "Lightning"),
     "fish": ("fish", "Fish"), "anchor": ("anchor", "Anchor"),
 }
+# the game's own emblems (an unused feature: textures/decal_NN.bxml). Only their file names are listed here: the manager
+# reads the pictures from the player's game files when it shows the chooser and when it applies the mod.
+GAME_EMBLEMS = [
+    (30, "mario", "Mario"), (1, "g-anchor", "Anchor (game)"), (3, "skull", "Skull"), (2, "octopus", "Octopus"), (21, "panther", "Panther"),
+    (9, "orca", "Orca"), (22, "crown", "Crown"), (12, "eagle", "Eagle"), (13, "serpent", "Sea serpent"), (29, "fire", "Fire"),
+    (16, "g-bolt", "Lightning (game)"), (20, "sun", "Sun"), (17, "g-moon", "Moon (game)"), (31, "whale", "Whale"), (26, "penguin", "Penguin"),
+    (28, "frog", "Frog"), (25, "seahorse", "Seahorse"), (24, "squid", "Squid"), (23, "scorpion", "Scorpion"), (10, "lobster", "Lobster"),
+    (11, "bull", "Bull"), (8, "snail", "Snail"), (27, "wave", "Wave"), (15, "tridents", "Tridents"), (14, "eye", "Eye"),
+    (19, "cherries", "Cherries"), (4, "heart-arrow", "Heart & arrow"), (5, "shield", "Shield"), (6, "galleon", "Galleon"), (7, "plane", "Plane"),
+    (18, "orb", "Orb"),
+]
+EMBLEM_BLOCK = {"left": "textures/embl.bxml", "right": "textures/embr.bxml", "template": "textures/decal_0.bxml"}
 # scripts that build the hull number texture names (customize, shop, title, periscope view, menus, other players' subs)
 SCRIPTS = ("amx/mode_*.amx", "amx/pscope_player.amx", "amx/netplay_dummy_sub.amx")
 
@@ -78,26 +90,34 @@ def make(base):
             node = doc.roots[0]
             node.attrs = [(t, n, encode_la(alpha[:, sl], lum[:, sl]) if n == "data" else v) for t, n, v in node.attrs]
             (d / "romfs" / "textures" / f"emb{side}.bxml").write_bytes(lmxb.serialize(doc))
-        grey = np.stack([lum, lum, lum, alpha], axis=2)          # how the game draws it: white shades
-        Image.fromarray(grey, "RGBA").save(d / "thumb.png")
+        img.save(d / "thumb.png")                                # the picture in the chooser
+        grey = np.stack([lum, lum, lum, alpha], axis=2)          # how the game draws it on the hull: white shades
+        Image.fromarray(grey, "RGBA").save(d / "hull.png")
     ops = [{"replace_string": {"find": "decal_%d", "with": "embl", "occurrence": 0}, "optional": True},
            {"replace_string": {"find": "decal_%d", "with": "embr", "occurrence": 0}, "optional": True}]
     for i, pat in enumerate(SCRIPTS):
         (out / "patches" / f"scripts{i}.json").write_text(json.dumps({"file": pat, "kind": "amx", "ops": ops}, indent=2) + "\n", encoding="utf-8")
     (out / "mod.json").write_text(json.dumps({
-        "schema": 1, "id": "hull-emblem", "name": "Hull Emblem", "version": "1.0.0", "author": "Dizcat",
-        "description": "Puts an emblem of your choice on your submarine's hull instead of the win streak number: customize screen, periscope and "
-                       "other players' screens. Press Y on the mod to pick the emblem. The game draws it in white shades and only shows it while your Best win streak is 0 to 99.",
+        "schema": 1, "id": "hull-emblem", "name": "Hull Emblem", "version": "2.0.0", "author": "Dizcat",
+        "description": "Your emblem on the hull, where the win streak number was: 31 emblems the game has but never used (Mario, skull, "
+                       "crown...) read from your own game, plus 10 new ones. Y: pick one and see it on a sub. Shown in white shades while "
+                       "your best win streak is 0 to 99.",
         "game": {"title_ids": ["00040000000D7E00"]}, "tags": ["hull", "emblem", "decals"], "icon": 3,
-        "options": [{"id": "emblem", "name": "Emblem", "choices": [{"id": k, "name": v[1]} for k, v in EMBLEMS.items()]}]}, indent=2) + "\n", encoding="utf-8")
+        "options": [{"id": "emblem", "name": "Emblem", "emblem": EMBLEM_BLOCK,
+                     "choices": [{"id": k, "name": n, "game": f"textures/decal_{i:02d}.bxml"} for i, k, n in GAME_EMBLEMS]
+                     + [{"id": k, "name": v[1]} for k, v in EMBLEMS.items()]}]}, indent=2) + "\n", encoding="utf-8")
     prev = Image.new("RGB", (128, 64))
     dr = ImageDraw.Draw(prev)
     for y in range(64):
         dr.line([0, y, 128, y], fill=(int(30 + y * 0.6), int(12 + y * 0.3), int(62 + y * 1.0)))
     for k, key in enumerate(list(EMBLEMS)[:8]):
-        im = g.sprite(getattr(g, EMBLEMS[key][0])).resize((26, 26), Image.NEAREST)
-        prev.paste(im, (6 + (k % 4) * 30, 4 + (k // 4) * 28), im.getchannel("A"))
-    dr.text((8, 52), "HULL EMBLEM - pick yours (X)", font=g.font(8, False), fill=(190, 150, 255))
+        im = g.sprite(getattr(g, EMBLEMS[key][0])).resize((24, 24), Image.NEAREST)
+        prev.paste(im, (4 + (k % 4) * 26, 3 + (k // 4) * 24), im.getchannel("A"))
+    dr.text((108, 6), "+31", font=g.font(11), fill=(255, 200, 64), anchor="mt")
+    dr.text((108, 20), "from", font=g.font(7, False), fill=(220, 200, 255), anchor="mt")
+    dr.text((108, 29), "your", font=g.font(7, False), fill=(220, 200, 255), anchor="mt")
+    dr.text((108, 38), "game", font=g.font(7, False), fill=(220, 200, 255), anchor="mt")
+    dr.text((6, 52), "HULL EMBLEM - choose with Y", font=g.font(8, False), fill=(190, 150, 255))
     prev.paste(Image.new("RGB", (128, 1), g.PURPLE), (0, 63))
     prev.save(out / "preview.png")
     return out

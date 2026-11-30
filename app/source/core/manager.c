@@ -4,6 +4,7 @@
 #include "mjson.h"
 #include "patch.h"
 #include "amx.h"
+#include "emblem.h"
 #include "sha256.h"
 #include "urlcheck.h"
 #include <ctype.h>
@@ -103,13 +104,24 @@ int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
             copy_field(po->id, sizeof po->id, jo, "id");
             copy_field(po->name, sizeof po->name, jo, "name");
             po->on_hull = json_bool(json_get(jo, "hull"), 1);
-            if (!id_ok(po->id) || !po->name[0] || !chs || chs->t != J_ARR || chs->n == 0 || chs->n > MOD_MAX_CH) { seterr(err, errsz, "%s", "mod.json: bad option (id, name, 1 to 12 choices)"); goto out; }
+            if (!id_ok(po->id) || !po->name[0] || !chs || chs->t != J_ARR || chs->n == 0 || chs->n > MOD_MAX_CH) { seterr(err, errsz, "%s", "mod.json: bad option (id, name, 1 to 48 choices)"); goto out; }
+            const JVal *em = json_get(jo, "emblem");
+            if (em && em->t == J_OBJ) {
+                copy_field(po->em_left, sizeof po->em_left, em, "left");
+                copy_field(po->em_right, sizeof po->em_right, em, "right");
+                copy_field(po->em_tpl, sizeof po->em_tpl, em, "template");
+                if (!po->em_left[0] || !po->em_right[0] || !po->em_tpl[0] || !safe_name(po->em_left) || !safe_name(po->em_right) || !safe_name(po->em_tpl)) {
+                    seterr(err, errsz, "%s", "mod.json: an emblem block needs safe 'left', 'right' and 'template' paths"); goto out;
+                }
+            }
             for (size_t c = 0; c < chs->n; c++) {
                 ModChoice *pc = &po->ch[po->nch];
                 copy_field(pc->id, sizeof pc->id, chs->items[c], "id");
                 copy_field(pc->name, sizeof pc->name, chs->items[c], "name");
                 if (!id_ok(pc->id) || !pc->name[0]) { seterr(err, errsz, "%s", "mod.json: bad choice (id, name)"); goto out; }
                 pc->empty = json_bool(json_get(chs->items[c], "empty"), 0);
+                copy_field(pc->game, sizeof pc->game, chs->items[c], "game");
+                if (pc->game[0] && (!po->em_left[0] || !safe_name(pc->game))) { seterr(err, errsz, "%s", "mod.json: a 'game' choice needs a safe path and the option's emblem block"); goto out; }
                 const JVal *rm = json_get(chs->items[c], "remote");
                 if (rm && rm->t == J_OBJ) {
                     const JVal *rz = json_get(rm, "size");
@@ -259,7 +271,14 @@ int mgr_validate(ModSrc *s, GameFs *g, char *err, size_t errsz) {
             snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", mp->opt[o].id, mp->opt[o].ch[c].id);
             s->list(s->ctx, prefix, &names, &n);
             for (int i = 0; i < n; i++) if (!safe_name(names[i])) { seterr(err, errsz, "unsafe path in mod: %s", names[i]); rc = -1; }
-            if (rc == 0 && n == 0 && !mp->opt[o].ch[c].remote && !mp->opt[o].ch[c].empty) { if (err && errsz) snprintf(err, errsz, "option %s / %s has no files", mp->opt[o].id, mp->opt[o].ch[c].id); rc = -1; }
+            const ModChoice *pc = &mp->opt[o].ch[c];
+            if (rc == 0 && n == 0 && !pc->remote && !pc->empty && !pc->game[0]) { if (err && errsz) snprintf(err, errsz, "option %s / %s has no files", mp->opt[o].id, pc->id); rc = -1; }
+            if (rc == 0 && pc->game[0] && g) {                    /* the game's emblem must be readable */
+                uint8_t *px = (uint8_t *)malloc(EMBLEM_W * EMBLEM_H * 4);
+                char e2[120];
+                if (!px || emblem_rgba_from_game(g, pc->game, px, e2, sizeof e2) != 0) { if (err && errsz) snprintf(err, errsz, "option %s / %s: %s", mp->opt[o].id, pc->id, px ? e2 : "out of memory"); rc = -1; }
+                free(px);
+            }
             names_free(names, n);
         }
     if (rc == 0 && nr == 0 && npj == 0 && mp->nopt == 0) { seterr(err, errsz, "%s", "a mod needs romfs/ files, patches/*.json or options"); rc = -1; }
@@ -321,6 +340,26 @@ static int build_mod(ModSrc *s, const ModItem *it, GameFs *g, const char *out_ro
             continue;
         }
         if (ch->empty) continue;
+        if (ch->game[0]) {                                           /* one of the game's own emblems, cut in two for the hull */
+            const ModOption *po = &m->opt[o];
+            uint8_t *px = (uint8_t *)malloc(EMBLEM_W * EMBLEM_H * 4), *lb = NULL, *rb = NULL;
+            size_t ll = 0, rl = 0;
+            char e2[160], dst[700];
+            if (!px) { seterr(err, errsz, "%s", "out of memory"); rc = -1; break; }
+            if (emblem_rgba_from_game(g, ch->game, px, e2, sizeof e2) != 0 || emblem_build_halves(g, po->em_tpl, px, &lb, &ll, &rb, &rl, e2, sizeof e2) != 0) {
+                if (err && errsz) snprintf(err, errsz, "%s: %s", m->name, e2);
+                rc = -1;
+            } else {
+                snprintf(dst, sizeof dst, "%s/%s", out_root, po->em_left);
+                if (fsu_write_file(dst, lb, ll) != 0) { seterr(err, errsz, "cannot write %s", po->em_left); rc = -1; }
+                else fs_set(written, po->em_left, m->id);
+                snprintf(dst, sizeof dst, "%s/%s", out_root, po->em_right);
+                if (rc == 0 && fsu_write_file(dst, rb, rl) != 0) { seterr(err, errsz, "cannot write %s", po->em_right); rc = -1; }
+                else if (rc == 0) fs_set(written, po->em_right, m->id);
+            }
+            free(px); free(lb); free(rb);
+            continue;
+        }
         char prefix[200];
         snprintf(prefix, sizeof prefix, "options/%s/%s/romfs/", m->opt[o].id, ch->id);
         rc = copy_tree(s, prefix, m->id, out_root, written, err, errsz);

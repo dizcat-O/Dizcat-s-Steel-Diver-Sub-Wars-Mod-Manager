@@ -98,11 +98,12 @@ def cmd_install(a):
 def cmd_gamedata(a):
     """Copy the data files patches work on (merged: update over base) to <sd>/3ds/SDSWModManager/game."""
     out = Path(a.sd) / "3ds" / "SDSWModManager" / "game"
-    folders = a.folders or ["text", "bxml", "worlds", "amx"]
+    folders = a.folders or ["text", "bxml", "worlds", "amx", "textures/decal_*"]     # decal_*: the game's emblems (Hull Emblem)
     seen = {}
     for root in a.romfs:                                  # earlier roots win (update first)
         for folder in folders:
-            for p in sorted((Path(root) / folder).rglob("*")):
+            found = Path(root).glob(folder) if "*" in folder else (Path(root) / folder).rglob("*")
+            for p in sorted(found):
                 if p.is_file():
                     seen.setdefault(p.relative_to(root).as_posix(), p)
     total = 0

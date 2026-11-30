@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "updated": "2026-11-28",
+  "updated": "2026-11-30",
   "mods": [
     {
       "id": "hull-emblem",
       "name": "Hull Emblem",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "author": "Dizcat",
-      "description": "Puts an emblem of your choice on your submarine's hull instead of the win streak number: customize screen, periscope and other players' screens. Press Y on the mod to pick the emblem. The game draws it in white shades and only shows it while your Best win streak is 0 to 99.",
+      "description": "Your emblem on the hull, where the win streak number was: 31 emblems the game has but never used (Mario, skull, crown...) read from your own game, plus 10 new ones. Y: pick one and see it on a sub. Shown in white shades while your best win streak is 0 to 99.",
       "tags": [
         "hull",
         "emblem",
         "decals"
       ],
       "icon": 3,
-      "size": 17006,
-      "sha256": "9789dfc1e0c018547cde13725cc478099422083f77bfb625d18f0e7bca855a5f",
+      "size": 22064,
+      "sha256": "b87db31ef168807a7b2c49c289def5a650f330bc7ca7b134cfd61f54a5ff98c2",
       "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/hull-emblem.sdmod",
       "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/hull-emblem.t3x"
     },
@@ -46,8 +46,8 @@
         "title"
       ],
       "icon": 20,
-      "size": 6554,
-      "sha256": "8f5c0dfc98c7ef27c0302c95df7290617712c30fd68cd4ba7af767c7a725ca5a",
+      "size": 6543,
+      "sha256": "cf29cdbb4c05a74040653a87c70c58e8a1fff14d8daf45f15db87469e3cc3532",
       "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/mods/title-music.sdmod",
       "preview": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/previews/title-music.t3x"
     }

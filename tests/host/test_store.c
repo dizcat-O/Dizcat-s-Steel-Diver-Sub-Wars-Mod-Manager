@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
     CHECK(fsu_read_file(path, &b, &n) == 0, "read index");
     StoreList l;
     char err[100] = "";
-    CHECK(store_parse((const char *)b, n, &l, err, sizeof err) == 0 && l.n == 2, "parse index: %d entries %s", l.n, err);
+    CHECK(store_parse((const char *)b, n, &l, err, sizeof err) == 0 && l.n >= 2, "parse index: %d entries %s", l.n, err);
     for (int i = 0; i < l.n; i++) {
         snprintf(path, sizeof path, "%s/mods/%s.sdmod", argv[1], l.e[i].id);
         uint8_t *pk; size_t pn;

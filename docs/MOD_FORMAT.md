@@ -90,13 +90,31 @@ A mod can let the player choose between variants (the app shows them with `Y` on
 "options": [ { "id": "emblem", "name": "Emblem", "choices": [ { "id": "star", "name": "Star" }, { "id": "gear", "name": "Gear" } ] } ]
 ```
 
-* Up to 3 options of up to 12 choices. The first choice is the default.
+* Up to 3 options of up to 48 choices (app 1.7.0 and later; older apps accept 12). The first choice is the default.
 * The files of a choice live in `options/<option id>/<choice id>/romfs/...`; they are added to the overlay like `romfs/` files when
   the choice is selected. `options/<option>/<choice>/thumb.png` (32x32, converted to `thumb.t3x` by `sdmod pack` / `build_store.py`)
   is the picture shown in the chooser.
 * The selection is stored in `state.json` (`"opts": { "emblem": "gear" }`) and used by the next apply.
 * A mod with only options (no `romfs/`, no `patches/`) is valid, as long as every choice has files.
 * An option can set `"hull": false` when its picture is not an emblem: the chooser then does not draw it on the submarine.
+* `options/<option>/<choice>/hull.png` (optional): how the choice looks on the hull (the game draws the emblem slots in grey
+  shades); the chooser's big preview uses it, the grid uses `thumb.png`.
+
+### The game's own emblems (`"game"` choices)
+
+The game has 31 emblem pictures it never uses (`textures/decal_01.bxml` .. `decal_31.bxml`, 32x32). A choice can point at one of
+them instead of bringing files; the option then needs an `emblem` block saying where the two 16x32 halves go and which game
+texture they are shaped like:
+
+```json
+{ "id": "emblem", "name": "Emblem",
+  "emblem": { "left": "textures/embl.bxml", "right": "textures/embr.bxml", "template": "textures/decal_0.bxml" },
+  "choices": [ { "id": "mario", "name": "Mario", "game": "textures/decal_30.bxml" } ] }
+```
+
+Nothing of the game is shipped: the app (and `sdmod build`) read the picture from the player's own game files when the chooser
+opens and when the mod is applied. With the SD folder fallback, copy those textures with `sdmod gamedata` (it now includes
+`textures/decal_*`).
 * `tools/gen_emblem_mods.py` and `tools/gen_title_music.py` build the two store mods that use options.
 * Your own song: `tools/make_music_mod.py "song.mp3" --name "..." --update-romfs ... --base-romfs ...` makes a personal mod folder for
   `sd:/3ds/SDSWModManager/mods/` (needs ffmpeg). Do not publish songs you did not write.

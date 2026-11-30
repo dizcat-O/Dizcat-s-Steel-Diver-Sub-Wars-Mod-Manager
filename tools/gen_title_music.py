@@ -264,7 +264,7 @@ def main():
         th = thumb(pcm, colors[key]).resize((28, 28))
         prev.paste(th, (6 + k * 30, 6), th.getchannel("A"))
     dr.text((8, 40), "TITLE MUSIC", font=g.font(12), fill=(244, 238, 255))
-    dr.text((8, 54), "4 original tracks, downloaded on pick", font=g.font(8, False), fill=(190, 150, 255))
+    dr.text((8, 54), "4 original tracks - choose with Y", font=g.font(8, False), fill=(190, 150, 255))
     prev.paste(Image.new("RGB", (128, 1), g.PURPLE), (0, 63))
     prev.save(out / "preview.png")
     print(out)

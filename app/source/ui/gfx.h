@@ -59,6 +59,9 @@ void gx_target_bottom(void);
 /* ---- primitives ---- */
 void gx_rect(float x, float y, float w, float h, u32 c);
 void gx_grad_v(float x, float y, float w, float h, u32 top, u32 bottom);
+void gx_grad_h(float x, float y, float w, float h, u32 left, u32 right);
+void gx_rrect_grad(float x, float y, float w, float h, int r, u32 top, u32 bottom);   /* rounded, vertical gradient */
+void gx_ring(float x, float y, float r, float th, u32 c);
 void gx_rrect(float x, float y, float w, float h, int r, u32 c);
 void gx_rrect_outline(float x, float y, float w, float h, int r, u32 c);
 void gx_circle(float x, float y, float r, u32 c);
@@ -78,9 +81,10 @@ void gx_img(int sheet, int idx, float x, float y, float w, float h, float alpha,
 void gx_img_size(int sheet, int idx, float *w, float *h);
 
 /* ---- mod preview pictures (128x64 tex3ds atlas, see tools/sdmod/preview.py) ---- */
-typedef struct { C2D_SpriteSheet sheet; C2D_Image img; int ok; } GxPreview;
+typedef struct { C2D_SpriteSheet sheet; C2D_Image img; int ok, own; C3D_Tex tex; Tex3DS_SubTexture sub; } GxPreview;
 int gx_pic_load(GxPreview *p, const uint8_t *data, size_t len);          /* any one image tex3ds atlas, 0 on success */
 int gx_preview_load(GxPreview *p, const uint8_t *data, size_t len);      /* same, but it must be 128x64 */
+int gx_pic_from_rgba(GxPreview *p, const uint8_t *rgba, int w, int h);  /* RGBA8888, top row first; w, h: 8..1024, powers of two */
 void gx_preview_free(GxPreview *p);
 void gx_preview_draw(const GxPreview *p, float x, float y, float w, float h, float alpha);
 

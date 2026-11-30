@@ -86,6 +86,33 @@ void gx_grad_v(float x, float y, float w, float h, u32 top, u32 bottom) {
     C2D_DrawRectangle(x, y, 0, w, h, top, top, bottom, bottom);
 }
 
+void gx_grad_h(float x, float y, float w, float h, u32 left, u32 right) {
+    if (w <= 0 || h <= 0) return;
+    C2D_DrawRectangle(x, y, 0, w, h, left, right, left, right);
+}
+
+void gx_rrect_grad(float x, float y, float w, float h, int r, u32 top, u32 bottom) {
+    if (w <= 0 || h <= 0) return;
+    if (r > (int)(h / 2)) r = (int)(h / 2);
+    if (r > (int)(w / 2)) r = (int)(w / 2);
+    if (r < 1) { gx_grad_v(x, y, w, h, top, bottom); return; }
+    gx_grad_v(x, y + r, w, h - 2 * r, col_mix(top, bottom, (float)r / h), col_mix(top, bottom, 1.0f - (float)r / h));
+    for (int i = 0; i < r; i++) {
+        float dy = (float)r - (float)i - 0.5f;
+        float inset = (float)r - sqrtf((float)(r * r) - dy * dy);
+        gx_rect(x + inset, y + i, w - 2 * inset, 1, col_mix(top, bottom, (float)i / h));
+        gx_rect(x + inset, y + h - 1 - i, w - 2 * inset, 1, col_mix(top, bottom, 1.0f - (float)i / h));
+    }
+}
+
+void gx_ring(float x, float y, float r, float th, u32 c) {
+    const int n = r > 20 ? 40 : 24;
+    for (int k = 0; k < n; k++) {
+        float a0 = (float)k * 6.2831853f / n, a1 = (float)(k + 1) * 6.2831853f / n;
+        C2D_DrawLine(x + cosf(a0) * r, y + sinf(a0) * r, c, x + cosf(a1) * r, y + sinf(a1) * r, c, th, 0);
+    }
+}
+
 void gx_rrect(float x, float y, float w, float h, int r, u32 c) {
     if (w <= 0 || h <= 0) return;
     if (r > (int)(h / 2)) r = (int)(h / 2);
@@ -223,9 +250,37 @@ int gx_preview_load(GxPreview *p, const uint8_t *d, size_t n) {
     return rc;
 }
 
-void gx_preview_free(GxPreview *p) {
-    if (p->ok) C2D_SpriteSheetFree(p->sheet);
+/* a picture made at run time (the game's emblems): same layout tex3ds writes, top row first, 8x8 tiles in Morton order */
+int gx_pic_from_rgba(GxPreview *p, const uint8_t *rgba, int w, int h) {
     p->ok = 0;
+    if (w < 8 || h < 8 || w > 1024 || h > 1024 || (w & (w - 1)) || (h & (h - 1))) return -1;
+    if (!C3D_TexInit(&p->tex, (u16)w, (u16)h, GPU_RGBA8)) return -2;
+    u32 *dst = (u32 *)p->tex.data;
+    for (int ty = 0; ty < h; ty += 8)
+        for (int tx = 0; tx < w; tx += 8)
+            for (int i = 0; i < 64; i++) {
+                int x = (i & 1) | ((i & 4) >> 1) | ((i & 16) >> 2), y = ((i & 2) >> 1) | ((i & 8) >> 2) | ((i & 32) >> 3);
+                const uint8_t *s = rgba + ((ty + y) * w + tx + x) * 4;
+                *dst++ = ((u32)s[0] << 24) | ((u32)s[1] << 16) | ((u32)s[2] << 8) | s[3];
+            }
+    C3D_TexFlush(&p->tex);
+    C3D_TexSetFilter(&p->tex, GPU_NEAREST, GPU_NEAREST);
+    p->sub.width = (u16)w; p->sub.height = (u16)h;
+    p->sub.left = 0.0f; p->sub.top = 1.0f; p->sub.right = 1.0f; p->sub.bottom = 0.0f;
+    p->img.tex = &p->tex;
+    p->img.subtex = &p->sub;
+    p->own = 1;
+    p->ok = 1;
+    return 0;
+}
+
+void gx_preview_free(GxPreview *p) {
+    if (p->ok) {
+        if (p->own) C3D_TexDelete(&p->tex);
+        else C2D_SpriteSheetFree(p->sheet);
+    }
+    p->ok = 0;
+    p->own = 0;
 }
 
 void gx_preview_draw(const GxPreview *p, float x, float y, float w, float h, float alpha) {

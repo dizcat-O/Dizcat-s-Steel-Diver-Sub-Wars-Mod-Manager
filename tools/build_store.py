@@ -29,7 +29,7 @@ def deterministic_pack(folder, out, tex=None):
             if p.is_file():
                 if p.name == "preview.png" and p.parent == Path(folder):
                     continue
-                if p.name == "thumb.png" and p.relative_to(folder).parts[0] == "options":
+                if p.name in ("thumb.png", "hull.png") and p.relative_to(folder).parts[0] == "options":
                     info = zipfile.ZipInfo(p.relative_to(folder).with_suffix(".t3x").as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
                     info.compress_type = zipfile.ZIP_DEFLATED
                     z.writestr(info, preview.to_t3x(Image.open(p), "rgba8888"))

@@ -84,8 +84,14 @@ class Mod:
         if TITLE_ID not in tids:
             raise ModError(f"mod.json: game.title_ids must include {TITLE_ID}")
         for o in m.get("options", []):
-            if not ID_RE.match(str(o.get("id", ""))) or not o.get("name") or not 1 <= len(o.get("choices", [])) <= 12:
-                raise ModError("mod.json: bad option (id, name, 1 to 12 choices)")
+            if not ID_RE.match(str(o.get("id", ""))) or not o.get("name") or not 1 <= len(o.get("choices", [])) <= 48:
+                raise ModError("mod.json: bad option (id, name, 1 to 48 choices)")
+            em = o.get("emblem")
+            if em is not None:
+                if not isinstance(em, dict) or not all(isinstance(em.get(k), str) and em[k] for k in ("left", "right", "template")):
+                    raise ModError(f"option {o['id']}: an emblem block needs 'left', 'right' and 'template'")
+                for k in ("left", "right", "template"):
+                    _safe_rel(em[k])
             for c in o["choices"]:
                 if not ID_RE.match(str(c.get("id", ""))) or not c.get("name"):
                     raise ModError("mod.json: bad choice (id, name)")
@@ -97,6 +103,19 @@ class Mod:
                     if not ok:
                         raise ModError(f"option {o['id']}/{c['id']}: a remote choice needs url (https), sha256, size and path")
                     _safe_rel(rem["path"])
+                elif c.get("game") is not None:
+                    if not isinstance(c["game"], str) or not em:
+                        raise ModError(f"option {o['id']}/{c['id']}: a 'game' choice needs a path and the option's emblem block")
+                    _safe_rel(c["game"])
+                    if game_romfs:
+                        from . import emblem as emb
+                        src = emb.find_game_file(game_romfs, c["game"])
+                        try:
+                            emb.rgba_from_bxml(src.read_bytes()) if src else None
+                        except ValueError as e:
+                            raise ModError(f"option {o['id']}/{c['id']}: {e}")
+                        if src is None:
+                            raise ModError(f"option {o['id']}/{c['id']}: game file not found: {c['game']}")
                 elif not c.get("empty") and not any(n.startswith(f"options/{o['id']}/{c['id']}/") for n in self.names):
                     raise ModError(f"option {o['id']}/{c['id']} has no files")
         if len(m.get("options", [])) > 3:
@@ -132,6 +151,19 @@ class Mod:
             chosen = next((c for c in o["choices"] if c["id"] == pick), o["choices"][0])
             if chosen.get("remote") or chosen.get("empty"):
                 continue                                              # downloaded by the app / nothing to add
+            if chosen.get("game"):                                    # one of the game's emblems, cut in two for the hull
+                from . import emblem as emb
+                em = o["emblem"]
+                src, tpl = emb.find_game_file(romfs_dirs, chosen["game"]), emb.find_game_file(romfs_dirs, em["template"])
+                if src is None or tpl is None:
+                    raise ModError(f"game file not found: {chosen['game'] if src is None else em['template']}")
+                left, right = emb.halves(emb.rgba_from_bxml(src.read_bytes()), tpl.read_bytes())
+                for rel, data in ((em["left"], left), (em["right"], right)):
+                    dst = out_root / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_bytes(data)
+                    written.append(rel)
+                continue
             prefix = f"options/{o['id']}/{pick}/romfs/"
             for n in self.names:
                 if n.startswith(prefix):
@@ -161,7 +193,7 @@ def pack(folder, out_file):
                 if rel == "preview.png":                      # the console reads preview.t3x
                     from PIL import Image
                     z.writestr("preview.t3x", preview.png_to_tex(Image.open(p)))
-                elif rel.startswith("options/") and rel.endswith("/thumb.png"):
+                elif rel.startswith("options/") and (rel.endswith("/thumb.png") or rel.endswith("/hull.png")):
                     from PIL import Image
                     z.writestr(rel[:-4] + ".t3x", preview.to_t3x(Image.open(p), "rgba8888"))
                 else:
