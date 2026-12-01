@@ -6,6 +6,21 @@ such as new submarine stats and names, paint patterns, texts and sounds, without
 > Status: **milestone 1**. The 3DS manager (installed mods, store, apply) and the PC packaging tool both work with the
 > same mod format. Unofficial fan project, not affiliated with Nintendo or Vitei.
 
+## Install on your 3DS
+
+Download `SDSW-Mod-Manager.cia` from the [latest release](https://github.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/releases/latest),
+or install it straight from the console with a QR code. In **FBI** open **Remote Install**, choose **Scan QR Code**
+and scan this code:
+
+<p align="center"><img src="docs/qr-fbi.png" alt="QR code: https://is.gd/sdsw_modmanager" width="300"></p>
+
+The code holds the short link `https://is.gd/sdsw_modmanager`, which redirects to
+`https://github.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/releases/latest/download/SDSW-Mod-Manager.cia`
+(always the newest release). The code is only 25x25 squares, so the low-resolution 3DS camera reads it easily.
+Once installed, the app updates itself (Tools > Check for app updates). You need Luma3DS with game patching on.
+
+Tips: show the code on a large bright screen, fill the camera view with it and hold the 3DS steady.
+
 ## How it works
 
 Mods are applied with **Luma3DS LayeredFS**: files placed in `sd:/luma/titles/00040000000D7E00/romfs/` replace the
