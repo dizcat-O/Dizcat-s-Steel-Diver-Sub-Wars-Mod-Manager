@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "1.7.1",
+  "version": "1.8.0",
   "size": 1475520,
-  "sha256": "3e94fe8dde15f0eb5b5a6dbffc49c80ae3f2b0bb0c02fcffa44d679aa8fc938f",
-  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.7.1.cia",
-  "notes": "Script code patches (replace_code), needed by Keep Sub Unlocks."
+  "sha256": "172014ec8cf46a7ea17ef078387f14e14ee710bc2cd87acf2e16aa8e8b9fb8a5",
+  "url": "https://raw.githubusercontent.com/dizcat-O/Dizcat-s-Steel-Diver-Sub-Wars-Mod-Manager/main/store/app/SDSW-Mod-Manager-1.8.0.cia",
+  "notes": "Finds the game in any region (USA, Japan, Korea...) and says clearly what it found."
 }

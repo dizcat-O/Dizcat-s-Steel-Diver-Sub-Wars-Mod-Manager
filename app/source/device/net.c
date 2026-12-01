@@ -107,7 +107,40 @@ int net_get(const char *url, uint8_t **buf, size_t *len, size_t max_len, NetProg
 /* ------------------------------------------------------------------ the game's romfs */
 
 static int s_mounted_u, s_mounted_b, s_source;
-static char s_status[200] = "";
+static char s_status[360] = "";
+static char s_title[17] = "00040000000D7E00", s_code[16] = "";
+static u64 s_base = 0x00040000000D7E00ULL;
+static FS_MediaType s_media = MEDIATYPE_SD;
+static int s_found;
+
+const char *game_title_hex(void) { return s_title; }
+const char *game_code(void) { return s_code; }
+
+/* the game exists in several regions with different title ids: look for the installed one by its product code (CTR-N-JNU?) */
+static void detect_game(void) {
+    s_found = 0;
+    if (R_FAILED(amInit())) return;
+    static const FS_MediaType medias[2] = { MEDIATYPE_SD, MEDIATYPE_NAND };
+    for (int m = 0; m < 2 && !s_found; m++) {
+        u32 count = 0;
+        if (R_FAILED(AM_GetTitleCount(medias[m], &count)) || count == 0 || count > 8192) continue;
+        u64 *ids = (u64 *)malloc(count * sizeof(u64));
+        u32 got = 0;
+        if (ids && R_SUCCEEDED(AM_GetTitleList(&got, medias[m], count, ids))) {
+            for (u32 i = 0; i < got; i++) {
+                if ((ids[i] >> 32) != 0x00040000u) continue;
+                char code[16] = { 0 };
+                if (R_FAILED(AM_GetTitleProductCode(medias[m], ids[i], code)) || strncmp(code, "CTR-N-JNU", 9) != 0) continue;
+                if (s_found && ids[i] != 0x00040000000D7E00ULL) continue;            /* several copies: the European one first */
+                s_base = ids[i]; s_media = medias[m]; s_found = 1;
+                snprintf(s_code, sizeof s_code, "%.12s", code);
+            }
+        }
+        free(ids);
+    }
+    amExit();
+    snprintf(s_title, sizeof s_title, "%08lX%08lX", (unsigned long)(s_base >> 32), (unsigned long)(s_base & 0xFFFFFFFFu));
+}
 
 int game_source(void) { return s_source; }
 const char *game_status(void) { return s_status; }
@@ -115,25 +148,28 @@ const char *game_status(void) { return s_status; }
 GameFs *game_open(void) {
     const char *roots[2];
     int n = 0;
-    Result ru = romfsMountFromTitle(0x0004000E000D7E00ULL, MEDIATYPE_SD, "swu");
+    detect_game();
+    u64 upd = 0x0004000E00000000ULL | (s_base & 0xFFFFFFFFu);
+    Result ru = romfsMountFromTitle(upd, s_media, "swu");
     s_mounted_u = R_SUCCEEDED(ru);
     if (s_mounted_u) roots[n++] = "swu:";
-    Result rb = romfsMountFromTitle(0x00040000000D7E00ULL, MEDIATYPE_SD, "swb");
+    Result rb = romfsMountFromTitle(s_base, s_media, "swb");
     s_mounted_b = R_SUCCEEDED(rb);
     if (s_mounted_b) roots[n++] = "swb:";
     if (n) {
         s_source = 1;
-        snprintf(s_status, sizeof s_status, "Game files read from the installed game (update %s, base %s).", s_mounted_u ? "ok" : "none", s_mounted_b ? "ok" : "none");
+        snprintf(s_status, sizeof s_status, "Game files read from the installed game %s (update %s, base %s).", s_code[0] ? s_code : s_title, s_mounted_u ? "ok" : "none", s_mounted_b ? "ok" : "none");
         return gamefs_open_dirs(roots, n);
     }
     if (fsu_is_dir(GAME_DIR)) {
         s_source = 2;
         roots[0] = GAME_DIR;
-        snprintf(s_status, sizeof s_status, "Game files read from the SD folder (romfs mount failed: update 0x%08lX, base 0x%08lX).", (unsigned long)ru, (unsigned long)rb);
+        snprintf(s_status, sizeof s_status, "Game files read from the SD folder (the console refused to open the game %s: update 0x%08lX, base 0x%08lX).", s_found ? s_code : "?", (unsigned long)ru, (unsigned long)rb);
         return gamefs_open_dirs(roots, 1);
     }
     s_source = 0;
-    snprintf(s_status, sizeof s_status, "Cannot read the game: romfs mount failed (update 0x%08lX, base 0x%08lX) and there is no folder 3ds/SDSWModManager/game on the SD card.", (unsigned long)ru, (unsigned long)rb);
+    if (!s_found) snprintf(s_status, sizeof s_status, "No Steel Diver: Sub Wars found among the titles installed on the SD card or in the console memory (looked for product code CTR-N-JNU?). Is the game installed on this console? Codes: update 0x%08lX, base 0x%08lX.", (unsigned long)ru, (unsigned long)rb);
+    else snprintf(s_status, sizeof s_status, "Found the game (%s, %s) but the console refused to open its files (update 0x%08lX, base 0x%08lX), and there is no folder 3ds/SDSWModManager/game on the SD card.", s_code, s_title, (unsigned long)ru, (unsigned long)rb);
     return NULL;
 }
 

@@ -5,7 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define TITLE_ID "00040000000D7E00"
+#define TITLE_ID "00040000000D7E00"      /* the European release: the default and what mods list */
+void mgr_set_title(const char *hex16);       /* the installed game, whatever its region (mods listing TITLE_ID are accepted for it) */
+const char *mgr_title(void);
 
 /* ---- where a mod's files come from ---- */
 typedef struct ModSrc {

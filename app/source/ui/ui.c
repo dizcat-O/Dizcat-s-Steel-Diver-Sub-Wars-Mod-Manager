@@ -21,7 +21,8 @@
 #define BASE      "sdmc:/3ds/SDSWModManager"
 #define MODS_DIR  BASE "/mods"
 #define STATE     BASE "/state.json"
-#define OVERLAY   "sdmc:/luma/titles/" TITLE_ID "/romfs"
+static char g_overlay[96] = "sdmc:/luma/titles/" TITLE_ID "/romfs";      /* the folder of the installed game (its region), set at start */
+#define OVERLAY   g_overlay
 
 #define TAB_H     32
 #define ROW_H     46
@@ -38,7 +39,7 @@ static const char *const TOOL_HINTS[NTOOLS] = {
     "Look for a newer version of this app and install it. The app also checks by itself when it starts.",
     "Add a store served by a PC on your Wi-Fi (tools/serve_local_store.py): type the PC's address, e.g. 192.168.1.20. Type clear to remove them.",
     "One tap: adds the personal store (the music mod with its songs). Songs are downloaded here, on the console, when you pick them.",
-    "Delete EVERYTHING in luma/titles/" TITLE_ID "/romfs, also files that were not put there by this app.",
+    "Delete EVERYTHING in the game's Luma romfs folder (luma/titles/<game>/romfs), also files that were not put there by this app.",
     "Dizcat's SDSW Mod Manager v" APP_VERSION ", GPL-3.0. Mods are applied with Luma3DS LayeredFS to the romfs of Steel Diver: Sub Wars.",
 };
 
@@ -1482,6 +1483,8 @@ int app_run(void) {
     splash("Reading the game files...");
     net_init();
     g_game = game_open();
+    snprintf(g_overlay, sizeof g_overlay, "sdmc:/luma/titles/%s/romfs", game_title_hex());
+    mgr_set_title(game_title_hex());
     fsu_mkdirs(MODS_DIR);
     mgr_set_download_dir(BASE "/downloads");
     reload_mods();

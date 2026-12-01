@@ -18,5 +18,7 @@ GameFs *game_open(void);
 int game_source(void);                          /* 0 none, 1 mounted from the installed titles, 2 SD folder 3ds/SDSWModManager/game */
 const char *game_status(void);                  /* one line for the screen: what worked, error codes otherwise */
 void game_close(GameFs *g);
+const char *game_title_hex(void);               /* title id of the installed game (any region), 16 hex digits */
+const char *game_code(void);                    /* its product code, e.g. CTR-N-JNUP, or "" when none was found */
 
 #endif

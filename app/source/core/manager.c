@@ -70,6 +70,10 @@ static void copy_field(char *dst, size_t n, const JVal *obj, const char *key) {
     snprintf(dst, n, "%s", json_str(json_get(obj, key), ""));
 }
 
+static char g_title[17] = TITLE_ID;
+void mgr_set_title(const char *hex16) { if (hex16 && strlen(hex16) == 16) { memcpy(g_title, hex16, 16); g_title[16] = 0; } }
+const char *mgr_title(void) { return g_title; }
+
 int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
     JVal *j = read_json(s, "mod.json", err, errsz);
     if (!j) return -1;
@@ -92,7 +96,7 @@ int mgr_read_meta(ModSrc *s, ModMeta *m, char *err, size_t errsz) {
     const JVal *game = json_get(j, "game"), *tids = json_get(game, "title_ids");
     if (tids && tids->t == J_ARR) {
         int found = 0;
-        for (size_t i = 0; i < tids->n; i++) if (!strcmp(json_str(tids->items[i], ""), TITLE_ID)) found = 1;
+        for (size_t i = 0; i < tids->n; i++) if (!strcmp(json_str(tids->items[i], ""), TITLE_ID) || !strcmp(json_str(tids->items[i], ""), g_title)) found = 1;
         if (!found) { seterr(err, errsz, "mod.json: game.title_ids must include %s", TITLE_ID); goto out; }
     }
     const JVal *opts = json_get(j, "options");

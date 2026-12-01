@@ -29,8 +29,8 @@ RSF				:=	app.rsf
 # makerom keeps only the major field (bits 10-15) and the micro nibble of -ver and drops the minor bits, and AM refuses a CIA whose title version
 # is not higher than the installed one. So the title version is ((MAJOR*10+MINOR) << 10) | MICRO: 1.4.1 -> 14337, always rising with the release.
 VERSION_MAJOR	:=	1
-VERSION_MINOR	:=	7
-VERSION_MICRO	:=	1
+VERSION_MINOR	:=	8
+VERSION_MICRO	:=	0
 UNIQUE_ID		:=	0xF5D53
 PRODUCT_CODE	:=	CTR-HB-SDMM
 
